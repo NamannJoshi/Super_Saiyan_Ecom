@@ -1,3 +1,4 @@
+using SuperSaiyanEcom.Application.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using SuperSaiyanEcom.Application.RepoInterfaces;
 
@@ -27,22 +28,14 @@ public abstract class Repository<TEntity> : IRepository<TEntity> where TEntity: 
   public virtual async Task Create(TEntity entity, CancellationToken cancellationToken = default)
   {
     await this.dbSet.AddAsync(entity, cancellationToken);
-    await this.context.SaveChangesAsync(cancellationToken);
-  }
-
-  public virtual async Task Update(TEntity entity, object[] ids, CancellationToken cancellationToken = default)
-  {
-    this.dbSet.Update(entity);
-    await this.context.SaveChangesAsync(cancellationToken);
   }
 
   public virtual async Task Delete(object[] ids, CancellationToken cancellationToken = default)
   {
     var entity = await this.GetById(ids, cancellationToken)
-      ?? throw new ArgumentException("target entity not found");
+      ?? throw new NotFoundException($"{typeof(TEntity).Name} not found.");
 
-    this.context.Remove(entity);
-    await this.context.SaveChangesAsync(cancellationToken);
+    this.dbSet.Remove(entity);
   }
 
   public async Task SaveChangesAsync(CancellationToken cancellationToken = default)

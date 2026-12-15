@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using SuperSaiyanEcom.Application.Exceptions;
+using SuperSaiyanEcom.Api.Extensions;
 using SuperSaiyanEcom.Application.Models;
 using SuperSaiyanEcom.Application.Services;
 
@@ -23,15 +23,9 @@ public class AuthController : ControllerBase
   [AllowAnonymous]
   public async Task<ActionResult<AuthResponse>> Register([FromBody] RegisterRequest request, CancellationToken cancellationToken)
   {
-    try
-    {
-      var response = await this.authService.Register(request, cancellationToken);
-      return StatusCode(StatusCodes.Status201Created, response);
-    }
-    catch (ConflictException ex)
-    {
-      return Conflict(new ProblemDetails { Title = "Registration failed", Detail = ex.Message, Status = StatusCodes.Status409Conflict });
-    }
+    // A duplicate email throws ConflictException, which the global handler turns into a 409.
+    var response = await this.authService.Register(request, cancellationToken);
+    return StatusCode(StatusCodes.Status201Created, response);
   }
 
   [HttpPost("login")]
@@ -49,7 +43,7 @@ public class AuthController : ControllerBase
   [Authorize]
   public async Task<ActionResult<UserReadDto>> Me(CancellationToken cancellationToken)
   {
-    if (!Guid.TryParse(this.User.FindFirst("sub")?.Value, out var id)) return Unauthorized();
+    if (!this.User.TryGetUserId(out var id)) return Unauthorized();
 
     var user = await this.userService.GetById(new object[] { id }, cancellationToken);
     return user is null ? Unauthorized() : Ok(user);

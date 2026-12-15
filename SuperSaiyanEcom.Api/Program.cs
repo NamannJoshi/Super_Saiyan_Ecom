@@ -1,4 +1,5 @@
 using Microsoft.OpenApi;
+using SuperSaiyanEcom.Api.ExceptionHandling;
 using SuperSaiyanEcom.Api.Extensions;
 using SuperSaiyanEcom.Application.Extensions;
 using SuperSaiyanEcom.Application.MappingProfiles;
@@ -15,6 +16,13 @@ builder.Services.AddJwtAuthentication(config);
 builder.Services.AddAutoMapper(cfg => cfg.AddMaps(typeof(ProductProfile).Assembly));
 
 builder.Services.AddControllers();
+
+builder.Services.AddProblemDetails(options =>
+{
+    options.CustomizeProblemDetails = context =>
+        context.ProblemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
+});
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -35,6 +43,9 @@ builder.Services.AddSwaggerGen(options =>
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
+app.UseExceptionHandler();   // must stay first so it wraps everything below
+app.UseStatusCodePages();    // bare 401/403/404 responses also come back as problem+json
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();

@@ -11,6 +11,7 @@ public class Product: AuditableEntity
   }
   public string Title { get; set; }
   public string? Description { get; set; }
+  public decimal Price { get; set; }
   public bool IsActive { get; set; } = false;
   public int QuantityInStock { get; set; }
   public Guid CategoryId { get; set; }

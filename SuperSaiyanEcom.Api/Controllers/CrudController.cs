@@ -39,7 +39,6 @@ public abstract class CrudController<WriteDto, ReadDto> : ControllerBase
   public virtual async Task<IActionResult> Update(Guid id, [FromBody] WriteDto payload, CancellationToken cancellationToken)
   {
     var ids = new object[] { id };
-    if (await this.service.GetById(ids, cancellationToken) is null) return NotFound();
 
     await this.service.Update(payload, ids, cancellationToken);
     return NoContent();
@@ -49,7 +48,6 @@ public abstract class CrudController<WriteDto, ReadDto> : ControllerBase
   public virtual async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
   {
     var ids = new object[] { id };
-    if (await this.service.GetById(ids, cancellationToken) is null) return NotFound();
 
     await this.service.Delete(ids, cancellationToken);
     return NoContent();

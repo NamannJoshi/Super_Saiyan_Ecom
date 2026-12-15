@@ -1,3 +1,4 @@
+using SuperSaiyanEcom.Application.Exceptions;
 using AutoMapper;
 using SuperSaiyanEcom.Application.Models;
 using SuperSaiyanEcom.Application.RepoInterfaces;
@@ -20,12 +21,13 @@ public class UserService : Service<UserWriteDto, UserReadDto, User>, IUserServic
     user.Email = user.Email.Trim().ToLowerInvariant();
     user.HashedPassword = BCrypt.Net.BCrypt.HashPassword(payload.Password, WorkFactor);
     await this.repository.Create(user, cancellationToken);
+    await this.repository.SaveChangesAsync(cancellationToken);
   }
 
   public override async Task Update(UserWriteDto payload, object[] ids, CancellationToken cancellationToken = default)
   {
     var existing = await this.repository.GetById(ids, cancellationToken)
-      ?? throw new ArgumentException("target entity doesn't exist.");
+      ?? throw new NotFoundException("User not found.");
     this.mapper.Map(payload, existing);
     existing.Email = existing.Email.Trim().ToLowerInvariant();
 

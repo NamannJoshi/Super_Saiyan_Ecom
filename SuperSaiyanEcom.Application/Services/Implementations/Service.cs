@@ -1,3 +1,4 @@
+using SuperSaiyanEcom.Application.Exceptions;
 using AutoMapper;
 using SuperSaiyanEcom.Application.RepoInterfaces;
 
@@ -30,12 +31,13 @@ public abstract class Service<WriteDto, ReadDto, TEntity> : IService<WriteDto, R
   {
     var entity = this.mapper.Map<TEntity>(payload);
     await this.repository.Create(entity, cancellationToken);
+    await this.repository.SaveChangesAsync(cancellationToken);
   }
 
   public virtual async Task Update(WriteDto payload, object[] ids, CancellationToken cancellationToken = default)
   {
     var existing = await this.repository.GetById(ids, cancellationToken)
-      ?? throw new ArgumentException("target entity doesn't exist.");
+      ?? throw new NotFoundException($"{typeof(TEntity).Name} not found.");
     this.mapper.Map(payload, existing);
 
     await this.repository.SaveChangesAsync(cancellationToken);
@@ -44,5 +46,6 @@ public abstract class Service<WriteDto, ReadDto, TEntity> : IService<WriteDto, R
   public virtual async Task Delete(object[] ids, CancellationToken cancellationToken = default)
   {
     await this.repository.Delete(ids, cancellationToken);
+    await this.repository.SaveChangesAsync(cancellationToken);
   }
 }
