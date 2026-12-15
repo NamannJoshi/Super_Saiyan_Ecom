@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="SuperSaiyanEcom.Api/SuperSaiyanEcom.Api.csproj" />
+  <Project Path="SuperSaiyanEcom.Application/SuperSaiyanEcom.Application.csproj" />
+  <Project Path="SuperSaiyanEcom.Domain/SuperSaiyanEcom.Domain.csproj" />
+  <Project Path="SuperSaiyanEcom.Infrastructure/SuperSaiyanEcom.Infrastructure.csproj" />
+</Solution>

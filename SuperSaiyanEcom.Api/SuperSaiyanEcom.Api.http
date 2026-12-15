@@ -1,0 +1,11 @@
+@SuperSaiyanEcom.Api_HostAddress = http://localhost:5081
+
+GET {{SuperSaiyanEcom.Api_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{SuperSaiyanEcom.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
