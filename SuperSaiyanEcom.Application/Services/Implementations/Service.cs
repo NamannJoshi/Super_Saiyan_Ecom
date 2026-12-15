@@ -3,12 +3,12 @@ using SuperSaiyanEcom.Application.RepoInterfaces;
 
 namespace SuperSaiyanEcom.Application.Services.Implementations;
 
-public abstract class Service<WriteDto, ReadDto, TEntity> where TEntity: class, IService<WriteDto, ReadDto>
+public abstract class Service<WriteDto, ReadDto, TEntity> : IService<WriteDto, ReadDto> where TEntity: class
 {
-  private readonly IRepository<TEntity> repository;
-  private readonly IMapper mapper;
+  protected readonly IRepository<TEntity> repository;
+  protected readonly IMapper mapper;
 
-  public Service(IRepository<TEntity> repository, IMapper mapper)
+  protected Service(IRepository<TEntity> repository, IMapper mapper)
   {
     this.repository = repository;
     this.mapper = mapper;
@@ -22,9 +22,8 @@ public abstract class Service<WriteDto, ReadDto, TEntity> where TEntity: class, 
 
   public virtual async Task<ReadDto?> GetById(object[] ids, CancellationToken cancellationToken = default)
   {
-    return this.mapper.Map<ReadDto>(
-      await this.repository.GetById(ids, cancellationToken)
-    );
+    var entity = await this.repository.GetById(ids, cancellationToken);
+    return entity is null ? default : this.mapper.Map<ReadDto>(entity);
   }
 
   public virtual async Task Create(WriteDto payload, CancellationToken cancellationToken = default)
@@ -35,10 +34,9 @@ public abstract class Service<WriteDto, ReadDto, TEntity> where TEntity: class, 
 
   public virtual async Task Update(WriteDto payload, object[] ids, CancellationToken cancellationToken = default)
   {
-    var entity = this.mapper.Map<TEntity>(payload);
     var existing = await this.repository.GetById(ids, cancellationToken)
       ?? throw new ArgumentException("target entity doesn't exist.");
-    this.mapper.Map(entity, existing);
+    this.mapper.Map(payload, existing);
 
     await this.repository.SaveChangesAsync(cancellationToken);
   }

@@ -1,0 +1,36 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace SuperSaiyanEcom.Application.Models;
+
+public class ProductWriteDto
+{
+  [Required, StringLength(256)]
+  public string Title { get; set; } = string.Empty;
+
+  [StringLength(1256)]
+  public string? Description { get; set; }
+
+  public bool IsActive { get; set; }
+
+  [Range(0, int.MaxValue)]
+  public int QuantityInStock { get; set; }
+
+  [Required]
+  public Guid CategoryId { get; set; }
+
+  public List<string> ImageUrls { get; set; } = new();
+}
+
+public class ProductReadDto
+{
+  public Guid Id { get; set; }
+  public string Title { get; set; } = string.Empty;
+  public string? Description { get; set; }
+  public bool IsActive { get; set; }
+  public int QuantityInStock { get; set; }
+  public Guid CategoryId { get; set; }
+  public string? CategoryName { get; set; }
+  public List<string> ImageUrls { get; set; } = new();
+  public DateTime CreatedAt { get; set; }
+  public DateTime? UpdatedAt { get; set; }
+}

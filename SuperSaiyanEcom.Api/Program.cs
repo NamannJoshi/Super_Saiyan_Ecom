@@ -1,11 +1,15 @@
+using SuperSaiyanEcom.Application.Extensions;
+using SuperSaiyanEcom.Application.MappingProfiles;
 using SuperSaiyanEcom.Infrastructure.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 
 // Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddDatabase(config);
+builder.Services.AddRepositories();
+builder.Services.AddApplicationServices();
+builder.Services.AddAutoMapper(cfg => cfg.AddMaps(typeof(ProductProfile).Assembly));
 
 builder.Services.AddControllers();
 
@@ -24,4 +28,3 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.MapControllers();
 app.Run();
-

@@ -3,12 +3,12 @@ using SuperSaiyanEcom.Application.RepoInterfaces;
 
 namespace SuperSaiyanEcom.Infrastructure.Repositories;
 
-public abstract class Repository<TEntity> where TEntity: class, IRepository<TEntity>
+public abstract class Repository<TEntity> : IRepository<TEntity> where TEntity: class
 {
   private readonly AppDbContext context;
   private readonly DbSet<TEntity> dbSet;
 
-  public Repository(AppDbContext context)
+  protected Repository(AppDbContext context)
   {
     this.context = context;
     this.dbSet = this.context.Set<TEntity>();
@@ -16,7 +16,7 @@ public abstract class Repository<TEntity> where TEntity: class, IRepository<TEnt
 
   public virtual IQueryable<TEntity> GetAll()
   {
-    return this.dbSet;
+    return this.dbSet.AsNoTracking();
   }
 
   public virtual async Task<TEntity?> GetById(object[] ids, CancellationToken cancellationToken = default)
