@@ -20,5 +20,7 @@ public class ProductConfiguration: IEntityTypeConfiguration<Product>
     builder.Property(p => p.Title).HasMaxLength(256);
     builder.Property(p => p.Description).HasMaxLength(1256);
     builder.Property(p => p.ImageUrls).HasMaxLength(6);
+
+    builder.HasIndex(p => new { p.CategoryId, p.IsActive });
   }
 }

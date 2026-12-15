@@ -12,6 +12,7 @@ public static class ServiceExtensions
     services.AddScoped<IProductCategoryService, ProductCategoryService>();
     services.AddScoped<IReviewService, ReviewService>();
     services.AddScoped<IUserService, UserService>();
+    services.AddScoped<IAuthService, AuthService>();
 
     return services;
   }

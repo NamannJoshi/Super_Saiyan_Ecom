@@ -14,7 +14,11 @@ public static class DatabaseConnection
         ? "DatabaseUrlDirect"
         : "DatabaseUrlPooled";
 
-    var connString = config.GetConnectionString(connectionName);
+    var connString = config.GetConnectionString(connectionName)
+      ?? throw new InvalidOperationException(
+        $"Connection string '{connectionName}' is not configured. " +
+        $"Set it with: dotnet user-secrets set \"ConnectionStrings:{connectionName}\" \"<connection string>\" " +
+        $"(or the ConnectionStrings__{connectionName} environment variable).");
 
     services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connString));
     return services;

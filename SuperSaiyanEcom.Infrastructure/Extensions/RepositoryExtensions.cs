@@ -12,7 +12,8 @@ public static class RepositoryExtensions
     services.AddScoped<IRepository<Product>, ProductRepository>();
     services.AddScoped<IRepository<ProductCategory>, ProductCategoryRepository>();
     services.AddScoped<IRepository<Review>, ReviewRepository>();
-    services.AddScoped<IRepository<User>, UserRepository>();
+    services.AddScoped<IUserRepository, UserRepository>();
+    services.AddScoped<IRepository<User>>(sp => sp.GetRequiredService<IUserRepository>());
     return services;
   }
 }

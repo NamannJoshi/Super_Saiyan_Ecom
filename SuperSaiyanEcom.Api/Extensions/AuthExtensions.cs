@@ -1,0 +1,48 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using SuperSaiyanEcom.Application.Options;
+using SuperSaiyanEcom.Application.Services;
+using SuperSaiyanEcom.Infrastructure.Security;
+
+namespace SuperSaiyanEcom.Api.Extensions;
+
+public static class AuthExtensions
+{
+  public static IServiceCollection AddJwtAuthentication(this IServiceCollection services, IConfiguration config)
+  {
+    var settings = config.GetSection(JwtSettings.SectionName).Get<JwtSettings>() ?? new JwtSettings();
+
+    if (settings.SigningKey.Length < 32)
+      throw new InvalidOperationException(
+        "Jwt:SigningKey is missing or shorter than 32 characters. " +
+        "Set it with: dotnet user-secrets set \"Jwt:SigningKey\" \"<long random string>\" " +
+        "(or the Jwt__SigningKey environment variable).");
+
+    services.AddSingleton(settings);
+    services.AddSingleton<IJwtTokenService, JwtTokenService>();
+
+    services
+      .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+      .AddJwtBearer(options =>
+      {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+          ValidateIssuer = true,
+          ValidIssuer = settings.Issuer,
+          ValidateAudience = true,
+          ValidAudience = settings.Audience,
+          ValidateIssuerSigningKey = true,
+          IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(settings.SigningKey)),
+          ValidateLifetime = true,
+          ClockSkew = TimeSpan.FromSeconds(30),
+          NameClaimType = "name",
+          RoleClaimType = "role",
+        };
+      });
+
+    services.AddAuthorization();
+    return services;
+  }
+}

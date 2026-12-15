@@ -13,6 +13,8 @@ public class ReviewConfiguration: IEntityTypeConfiguration<Review>
 
     builder.Property(r => r.CommentBody).HasMaxLength(1256);
 
+    builder.HasIndex(r => new { r.ProductId, r.CreatedAt });
+
     builder.HasOne(r => r.User)
       .WithMany()
       .HasForeignKey(r => r.UserId)

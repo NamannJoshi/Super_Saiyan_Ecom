@@ -12,7 +12,7 @@ public class UserWriteDto
   public string Email { get; set; } = string.Empty;
 
   /// <summary>Required on create. On update, leave empty to keep the current password.</summary>
-  [MinLength(8)]
+  [StringLength(72, MinimumLength = 8)]
   public string? Password { get; set; }
 
   public string? ProfileImageUrl { get; set; }

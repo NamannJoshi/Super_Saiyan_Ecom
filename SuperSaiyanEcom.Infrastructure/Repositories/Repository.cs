@@ -5,8 +5,8 @@ namespace SuperSaiyanEcom.Infrastructure.Repositories;
 
 public abstract class Repository<TEntity> : IRepository<TEntity> where TEntity: class
 {
-  private readonly AppDbContext context;
-  private readonly DbSet<TEntity> dbSet;
+  protected readonly AppDbContext context;
+  protected readonly DbSet<TEntity> dbSet;
 
   protected Repository(AppDbContext context)
   {
