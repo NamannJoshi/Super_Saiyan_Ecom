@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215071020_AddInitials";
+    public override string LastMigrationId => "20261215090916_AddProductSurr";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -33,13 +33,26 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid");
 
+                b.Property<Guid>("CategoryId")
+                    .HasColumnType("uuid");
+
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("Description")
-                    .IsRequired()
                     .HasMaxLength(1256)
                     .HasColumnType("character varying(1256)");
+
+                b.Property<string[]>("ImageUrls")
+                    .IsRequired()
+                    .HasMaxLength(6)
+                    .HasColumnType("text[]");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean");
+
+                b.Property<int>("QuantityInStock")
+                    .HasColumnType("integer");
 
                 b.Property<string>("Title")
                     .IsRequired()
@@ -51,7 +64,170 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.ToTable("products");
+                b.HasIndex("CategoryId");
+
+                b.ToTable("products", t =>
+                    {
+                        t.HasCheckConstraint("CX_Product_Stock_Non_Negative", "\"QuantityInStock\" >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("SuperSaiyanEcom.Domain.Entities.ProductCategory", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("ImageUrl")
+                    .HasColumnType("text");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(156)
+                    .HasColumnType("character varying(156)");
+
+                b.Property<Guid?>("ParentCategoryId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ParentCategoryId");
+
+                b.ToTable("product_categories");
+            });
+
+        modelBuilder.Entity("SuperSaiyanEcom.Domain.Entities.Review", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("CommentBody")
+                    .IsRequired()
+                    .HasMaxLength(1256)
+                    .HasColumnType("character varying(1256)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("ProductId")
+                    .HasColumnType("uuid");
+
+                b.Property<decimal>("Rating")
+                    .HasColumnType("numeric");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ProductId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("reviews");
+            });
+
+        modelBuilder.Entity("SuperSaiyanEcom.Domain.Entities.User", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)");
+
+                b.Property<string>("HashedPassword")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)");
+
+                b.Property<string>("ProfileImageUrl")
+                    .HasColumnType("text");
+
+                b.Property<int>("Role")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Username")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)");
+
+                b.HasKey("Id");
+
+                b.ToTable("users");
+            });
+
+        modelBuilder.Entity("SuperSaiyanEcom.Domain.Entities.Product", b =>
+            {
+                b.HasOne("SuperSaiyanEcom.Domain.Entities.ProductCategory", "Category")
+                    .WithMany("Products")
+                    .HasForeignKey("CategoryId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Category");
+            });
+
+        modelBuilder.Entity("SuperSaiyanEcom.Domain.Entities.ProductCategory", b =>
+            {
+                b.HasOne("SuperSaiyanEcom.Domain.Entities.ProductCategory", "ParentCategory")
+                    .WithMany("Categories")
+                    .HasForeignKey("ParentCategoryId")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.Navigation("ParentCategory");
+            });
+
+        modelBuilder.Entity("SuperSaiyanEcom.Domain.Entities.Review", b =>
+            {
+                b.HasOne("SuperSaiyanEcom.Domain.Entities.Product", "Product")
+                    .WithMany("Reviews")
+                    .HasForeignKey("ProductId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("SuperSaiyanEcom.Domain.Entities.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.Navigation("Product");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("SuperSaiyanEcom.Domain.Entities.Product", b =>
+            {
+                b.Navigation("Reviews");
+            });
+
+        modelBuilder.Entity("SuperSaiyanEcom.Domain.Entities.ProductCategory", b =>
+            {
+                b.Navigation("Categories");
+
+                b.Navigation("Products");
             });
 #pragma warning restore 612, 618
     }

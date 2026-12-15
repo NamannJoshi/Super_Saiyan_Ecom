@@ -10,5 +10,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\SuperSaiyanEcom.Domain\SuperSaiyanEcom.Domain.csproj" />
+    <ProjectReference Include="..\SuperSaiyanEcom.Application\SuperSaiyanEcom.Application.csproj" />
   </ItemGroup>
 </Project>

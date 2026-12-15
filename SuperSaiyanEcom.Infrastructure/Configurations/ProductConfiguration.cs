@@ -8,10 +8,17 @@ public class ProductConfiguration: IEntityTypeConfiguration<Product>
 {
   public void Configure(EntityTypeBuilder<Product> builder)
   {
-    builder.ToTable("products");
+    builder.ToTable("products", table =>
+    {
+      table.HasCheckConstraint(
+        "CX_Product_Stock_Non_Negative",
+        "\"QuantityInStock\" >= 0"
+      );
+    });
     builder.HasKey(p => p.Id);
 
     builder.Property(p => p.Title).HasMaxLength(256);
     builder.Property(p => p.Description).HasMaxLength(1256);
+    builder.Property(p => p.ImageUrls).HasMaxLength(6);
   }
 }
