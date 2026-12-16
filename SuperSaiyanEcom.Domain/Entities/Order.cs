@@ -1,0 +1,51 @@
+using SuperSaiyanEcom.Domain.Enums;
+
+namespace SuperSaiyanEcom.Domain.Entities;
+
+public class Order: AuditableEntity
+{
+  public Order() {}
+  public Order(Guid userId, IReadOnlyCollection<CartItem> cartItems)
+  {
+    this.UserId = userId;
+    this.Status = OrderStatus.Pending;
+    this.ExpiresAt = DateTime.UtcNow.AddMinutes(30);
+
+    foreach (var item in cartItems)
+    {
+      this.AddItem(item.ProductId, item.Price, item.Quantity, item.Product.Title);
+    }
+
+    this.TotalPrice = this.OrderItems.Sum(oi => oi.UnitPrice * oi.Quantity);
+  }
+
+  public string OrderNumber { get; set; }
+  public Guid UserId { get; set; }
+  public User User { get; set; }
+  public OrderStatus Status { get; set; }
+  public decimal TotalPrice { get; set; }
+  public DateTime ExpiresAt { get; set; }
+  public ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
+  public ICollection<Payment> Payments { get; set; } = new List<Payment>();
+
+  public void AddItem(Guid productId, decimal unitPrice, int quantity, string productName)
+  {
+    this.ValidateQuantity(quantity);
+    var item = new OrderItem(productId, unitPrice, quantity, productName);
+
+    this.OrderItems.Add(item);
+  }
+
+  public Payment AddPayment(string paymentMethod)
+  {
+    var payment = new Payment("Stripe", this.TotalPrice);
+    this.Payments.Add(payment);
+    return payment;
+  }
+
+  private void ValidateQuantity(int quantity)
+  {
+    if (quantity <= 0)
+      throw new ArgumentOutOfRangeException("non-positive quantity is not acceptable.");
+  }
+}

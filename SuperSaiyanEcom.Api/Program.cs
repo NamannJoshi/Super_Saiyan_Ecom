@@ -12,6 +12,7 @@ var config = builder.Configuration;
 builder.Services.AddDatabase(config);
 builder.Services.AddRepositories();
 builder.Services.AddApplicationServices();
+builder.Services.AddPaymentDeps();
 builder.Services.AddJwtAuthentication(config);
 builder.Services.AddAutoMapper(cfg => cfg.AddMaps(typeof(ProductProfile).Assembly));
 
