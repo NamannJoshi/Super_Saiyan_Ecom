@@ -13,6 +13,7 @@ public class CartRepository : Repository<Cart>, ICartRepository
   {
     return this.dbSet
       .Include(c => c.CartItems)
+        .ThenInclude(ci => ci.Product)
       .FirstOrDefaultAsync(c => c.UserId == userId && c.Status == CartStatus.Active, cancellationToken);
   }
 }

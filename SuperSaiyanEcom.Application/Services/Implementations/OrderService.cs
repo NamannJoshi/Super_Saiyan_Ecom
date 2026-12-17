@@ -8,11 +8,19 @@ public class OrderService: IOrderService
 {
   private readonly IOrderRepository orderRepository;
   private readonly ICartRepository cartRepository;
+  private readonly IReservationRepository reservationRepository;
+  private readonly IUnitOfWork unitOfWork;
 
-  public OrderService(IOrderRepository orderRepository, ICartRepository cartRepository)
+  public OrderService(
+    IOrderRepository orderRepository,
+    ICartRepository cartRepository,
+    IReservationRepository reservationRepository,
+    IUnitOfWork unitOfWork)
   {
     this.orderRepository = orderRepository;
     this.cartRepository = cartRepository;
+    this.reservationRepository = reservationRepository;
+    this.unitOfWork = unitOfWork;
   }
 
   public IQueryable<Order> GetOrdersByUserId(Guid userId, OrderStatus? orderStatus = null)
@@ -22,28 +30,91 @@ public class OrderService: IOrderService
 
   public async Task CancelOrder(Guid orderId)
   {
-    var order = await this.orderRepository.GetById(orderId)
-      ?? throw new ArgumentNullException("order doesn't exist.");
-    order.Status = OrderStatus.Cancelled;
+    await this.unitOfWork.ExecuteInTransaction(async () =>
+    {
+      var order = await this.orderRepository.GetById(orderId)
+        ?? throw new ArgumentNullException("order doesn't exist.");
 
-    await this.orderRepository.SaveChangesAsync();
+      if (order.Status == OrderStatus.Cancelled) return;
+      if (order.Status != OrderStatus.Pending)
+        throw new InvalidOperationException("only a pending order can be cancelled.");
+
+      var reservations = await this.reservationRepository
+        .GetByOrderItemIds(order.OrderItems.Select(oi => oi.Id));
+      this.reservationRepository.RemoveRange(reservations);
+
+      order.Status = OrderStatus.Cancelled;
+      await this.orderRepository.SaveChangesAsync();
+    });
   }
 
   public async Task ConfirmOrder(Guid orderId)
   {
-    var order = await this.orderRepository.GetById(orderId)
-      ?? throw new InvalidOperationException("order after processing payment is not found.");
-    order.Status = OrderStatus.Processing;
-    await this.orderRepository.SaveChangesAsync();
+    await this.unitOfWork.ExecuteInTransaction(async () =>
+    {
+      var order = await this.orderRepository.GetById(orderId)
+        ?? throw new InvalidOperationException("order after processing payment is not found.");
+
+      if (order.Status != OrderStatus.Pending) return;
+
+      var products = await this.reservationRepository
+        .LockProducts(order.OrderItems.Select(oi => oi.ProductId));
+      var productsById = products.ToDictionary(p => p.Id);
+
+      var reservations = await this.reservationRepository
+        .GetByOrderItemIds(order.OrderItems.Select(oi => oi.Id));
+
+      foreach (var item in order.OrderItems)
+      {
+        productsById[item.ProductId].DeductStock(item.Quantity);
+      }
+
+      this.reservationRepository.RemoveRange(reservations);
+      order.Status = OrderStatus.Processing;
+
+      var cart = await this.cartRepository.GetActiveByUserId(order.UserId);
+      cart?.SetInactive();
+
+      await this.orderRepository.SaveChangesAsync();
+    });
   }
 
   public async Task Checkout(Guid userId)
   {
-    var activeCart = await this.cartRepository.GetActiveByUserId(userId)
-      ?? throw new IndexOutOfRangeException("user doesn't have active cart");
+    await this.unitOfWork.ExecuteInTransaction(async () =>
+    {
+      var activeCart = await this.cartRepository.GetActiveByUserId(userId)
+        ?? throw new IndexOutOfRangeException("user doesn't have active cart");
 
-    var order = new Order(userId, activeCart.CartItems);
+      if (activeCart.CartItems.Count == 0)
+        throw new InvalidOperationException("cart is empty.");
 
-    await this.orderRepository.Create(order);
+      var productIds = activeCart.CartItems.Select(ci => ci.ProductId).ToList();
+
+      var products = await this.reservationRepository.LockProducts(productIds);
+      var productsById = products.ToDictionary(p => p.Id);
+
+      var now = DateTime.UtcNow;
+      var reserved = await this.reservationRepository.GetActiveReservedQuantities(productIds, now);
+
+      foreach (var item in activeCart.CartItems)
+      {
+        if (!productsById.TryGetValue(item.ProductId, out var product) || !product.IsActive)
+          throw new InvalidOperationException($"product {item.Product.Title} is not available.");
+
+        var available = product.QuantityInStock - reserved.GetValueOrDefault(item.ProductId);
+        if (item.Quantity > available)
+          throw new InvalidOperationException($"insufficient stock for {product.Title}: requested {item.Quantity}, available {available}.");
+      }
+
+      var order = new Order(userId, activeCart.CartItems);
+      await this.orderRepository.Create(order);
+
+      var reservations = order.OrderItems.Select(oi =>
+        new Reservation(oi.Id, oi.ProductId, oi.Quantity, order.ExpiresAt));
+      await this.reservationRepository.AddRange(reservations);
+
+      await this.orderRepository.SaveChangesAsync();
+    });
   }
 }

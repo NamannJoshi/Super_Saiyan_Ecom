@@ -15,6 +15,8 @@ public static class RepositoryExtensions
     services.AddScoped<ICartRepository, CartRepository>();
     services.AddScoped<IOrderRepository, OrderRepository>();
     services.AddScoped<IPaymentRepository, PaymentRepository>();
+    services.AddScoped<IReservationRepository, ReservationRepository>();
+    services.AddScoped<IUnitOfWork, UnitOfWork>();
     services.AddScoped<IUserRepository, UserRepository>();
     services.AddScoped<IRepository<User>>(sp => sp.GetRequiredService<IUserRepository>());
     return services;

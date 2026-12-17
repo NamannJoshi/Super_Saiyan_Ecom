@@ -19,10 +19,21 @@ public class Product: AuditableEntity
   public ICollection<string> ImageUrls { get; set; } = new List<string>();
   public ICollection<Review> Reviews { get; set; } = new List<Review>();
   
+  public void DeductStock(int quantity)
+  {
+    if (quantity <= 0) throw new ArgumentOutOfRangeException(nameof(quantity));
+    if (quantity > this.QuantityInStock)
+      throw new InvalidOperationException($"insufficient stock for product {this.Title}.");
+
+    this.QuantityInStock -= quantity;
+    this.Touch();
+  }
+
   public void UpdateStock(int stock)
   {
     if (stock < 0) throw new ArgumentException("Product quantity cannot have negative value");
 
     this.QuantityInStock = stock;
+    this.Touch();
   }
 }
