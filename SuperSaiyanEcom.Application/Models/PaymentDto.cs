@@ -6,7 +6,6 @@ public class PaymentDto
 
 public class PaymentRequestDto
 {
-  public decimal TotalAmount { get; set; }
+  // Only the order id is accepted; amount and payment id are decided server-side.
   public Guid OrderId { get; set; }
-  public Guid PaymentId { get; set; }
 }

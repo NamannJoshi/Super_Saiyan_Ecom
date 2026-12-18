@@ -1,4 +1,5 @@
 using AutoMapper;
+using SuperSaiyanEcom.Application.Exceptions;
 using SuperSaiyanEcom.Application.Models;
 using SuperSaiyanEcom.Application.RepoInterfaces;
 using SuperSaiyanEcom.Domain.Entities;
@@ -34,12 +35,55 @@ public class OrderService: IOrderService
     return page.Map(this.mapper.Map<OrderDto>);
   }
 
-  public async Task CancelOrder(Guid orderId)
+  public async Task<PagedResult<OrderDto>> GetAllOrders(OrderStatus? orderStatus, PageRequest paging, CancellationToken cancellationToken = default)
+  {
+    var page = await this.orderRepository.GetOrdersPage(null, orderStatus, paging.Page, paging.PageSize, cancellationToken);
+    return page.Map(this.mapper.Map<OrderDto>);
+  }
+
+  public async Task UpdateOrderStatus(Guid orderId, OrderStatus status)
+  {
+    var order = await this.orderRepository.GetById(orderId)
+      ?? throw new NotFoundException("order doesn't exist.");
+
+    var allowed = (order.Status, status) is
+      (OrderStatus.Processing, OrderStatus.Shipping) or
+      (OrderStatus.Shipping, OrderStatus.Delivered);
+
+    if (!allowed)
+      throw new InvalidOperationException($"an order cannot move from {order.Status} to {status}.");
+
+    order.Status = status;
+    await this.orderRepository.SaveChangesAsync();
+  }
+
+  public async Task DeleteOrder(Guid orderId)
   {
     await this.unitOfWork.ExecuteInTransaction(async () =>
     {
       var order = await this.orderRepository.GetById(orderId)
-        ?? throw new ArgumentNullException("order doesn't exist.");
+        ?? throw new NotFoundException("order doesn't exist.");
+
+      if (order.Status != OrderStatus.Pending && order.Status != OrderStatus.Cancelled)
+        throw new InvalidOperationException("only a pending or cancelled order can be deleted.");
+
+      var reservations = await this.reservationRepository
+        .GetByOrderItemIds(order.OrderItems.Select(oi => oi.Id));
+      this.reservationRepository.RemoveRange(reservations);
+
+      this.orderRepository.Remove(order);
+      await this.orderRepository.SaveChangesAsync();
+    });
+  }
+
+  public async Task CancelOrder(Guid orderId, Guid requesterId, bool isAdmin)
+  {
+    await this.unitOfWork.ExecuteInTransaction(async () =>
+    {
+      var order = await this.orderRepository.GetById(orderId);
+
+      if (order is null || (!isAdmin && order.UserId != requesterId))
+        throw new NotFoundException("order doesn't exist.");
 
       if (order.Status == OrderStatus.Cancelled) return;
       if (order.Status != OrderStatus.Pending)

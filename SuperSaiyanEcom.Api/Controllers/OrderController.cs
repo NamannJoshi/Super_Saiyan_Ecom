@@ -12,6 +12,7 @@ namespace SuperSaiyanEcom.Api.Controllers;
 [Authorize]
 public class OrderController : ControllerBase
 {
+  private const string AdminRole = nameof(UserRole.Admin);
   private readonly IOrderService orderService;
 
   public OrderController(IOrderService orderService)
@@ -29,6 +30,17 @@ public class OrderController : ControllerBase
     return Ok(await this.orderService.GetOrdersByUserId(this.User.GetUserId(), status, paging, cancellationToken));
   }
 
+  // GET api/orders/all?status=&page=&pageSize= : every user's orders.
+  [HttpGet("all")]
+  [Authorize(Roles = AdminRole)]
+  public async Task<ActionResult<PagedResult<OrderDto>>> GetAll(
+    [FromQuery] OrderStatus? status,
+    [FromQuery] PageRequest paging,
+    CancellationToken cancellationToken)
+  {
+    return Ok(await this.orderService.GetAllOrders(status, paging, cancellationToken));
+  }
+
   [HttpPost("checkout")]
   public async Task<IActionResult> Checkout()
   {
@@ -36,10 +48,27 @@ public class OrderController : ControllerBase
     return NoContent();
   }
 
+  // Owner or admin.
   [HttpPost("{orderId:guid}/cancel")]
   public async Task<IActionResult> Cancel(Guid orderId)
   {
-    await this.orderService.CancelOrder(orderId);
+    await this.orderService.CancelOrder(orderId, this.User.GetUserId(), this.User.IsAdmin());
+    return NoContent();
+  }
+
+  [HttpPut("{orderId:guid}/status")]
+  [Authorize(Roles = AdminRole)]
+  public async Task<IActionResult> UpdateStatus(Guid orderId, [FromBody] UpdateOrderStatusDto payload)
+  {
+    await this.orderService.UpdateOrderStatus(orderId, payload.Status);
+    return NoContent();
+  }
+
+  [HttpDelete("{orderId:guid}")]
+  [Authorize(Roles = AdminRole)]
+  public async Task<IActionResult> Delete(Guid orderId)
+  {
+    await this.orderService.DeleteOrder(orderId);
     return NoContent();
   }
 }

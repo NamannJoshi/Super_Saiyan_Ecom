@@ -1,6 +1,8 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SuperSaiyanEcom.Application.Models;
 using SuperSaiyanEcom.Application.Services;
+using SuperSaiyanEcom.Domain.Enums;
 
 namespace SuperSaiyanEcom.Api.Controllers;
 
@@ -12,6 +14,19 @@ public class ProductsController : CrudController<ProductWriteDto, ProductReadDto
   {
     this.productService = service;
   }
+
+  // Reads are public; writes are admin-only.
+  [Authorize(Roles = nameof(UserRole.Admin))]
+  public override Task<IActionResult> Create([FromBody] ProductWriteDto payload, CancellationToken cancellationToken) =>
+    base.Create(payload, cancellationToken);
+
+  [Authorize(Roles = nameof(UserRole.Admin))]
+  public override Task<IActionResult> Update(Guid id, [FromBody] ProductWriteDto payload, CancellationToken cancellationToken) =>
+    base.Update(id, payload, cancellationToken);
+
+  [Authorize(Roles = nameof(UserRole.Admin))]
+  public override Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken) =>
+    base.Delete(id, cancellationToken);
 
   // The inherited unbounded list is replaced by the paged catalogue below.
   [NonAction]

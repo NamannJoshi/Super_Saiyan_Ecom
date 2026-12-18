@@ -22,9 +22,14 @@ public class OrderRepository: IOrderRepository
     return this.dbSet;
   }
 
-  public async Task<PagedResult<Order>> GetOrdersPage(Guid userId, OrderStatus? status, int page, int pageSize, CancellationToken cancellationToken = default)
+  public async Task<PagedResult<Order>> GetOrdersPage(Guid? userId, OrderStatus? status, int page, int pageSize, CancellationToken cancellationToken = default)
   {
-    var query = this.dbSet.AsNoTracking().Where(o => o.UserId == userId);
+    var query = this.dbSet.AsNoTracking();
+
+    if (userId != null)
+    {
+      query = query.Where(o => o.UserId == userId);
+    }
 
     if (status != null)
     {

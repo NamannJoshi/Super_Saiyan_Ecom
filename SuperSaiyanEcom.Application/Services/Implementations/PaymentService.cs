@@ -2,6 +2,7 @@ using AutoMapper;
 using Microsoft.Extensions.Options;
 using Stripe;
 using Stripe.Checkout;
+using SuperSaiyanEcom.Application.Exceptions;
 using SuperSaiyanEcom.Application.Models;
 using SuperSaiyanEcom.Application.Options;
 using SuperSaiyanEcom.Application.RepoInterfaces;
@@ -35,10 +36,24 @@ public class PaymentService: IPaymentService
     this.mapper = mapper;
   }
 
-  public async Task<string> RedirectToPaymentGateway(PaymentRequestDto dto)
+  public async Task<string> RedirectToPaymentGateway(Guid orderId, Guid userId)
   {
-    await this.ExtendOrderExpiryOnPaymentAttempt(dto.OrderId);
-    
+    // The order, its owner and the amount all come from the database, never from the client.
+    var order = await this.orderRepository.GetById(orderId);
+
+    // 404 for someone else's order so ids can't be probed.
+    if (order is null || order.UserId != userId)
+      throw new NotFoundException("order doesn't exist.");
+
+    if (order.Status != OrderStatus.Pending || order.ExpiresAt <= DateTime.UtcNow)
+      throw new InvalidOperationException("only a pending, unexpired order can be paid.");
+
+    var payment = order.AddPayment("Stripe");
+    order.ExpiresAt = DateTime.UtcNow.AddMinutes(10);
+    await this.orderRepository.SaveChangesAsync();
+
+    var dto = new { OrderId = order.Id, PaymentId = payment.Id, TotalAmount = order.TotalPrice };
+
     var options = new SessionCreateOptions
     {
         LineItems = new List<SessionLineItemOptions>
@@ -47,7 +62,7 @@ public class PaymentService: IPaymentService
             {
                 PriceData = new SessionLineItemPriceDataOptions
                 {
-                    UnitAmount = (long)(dto.TotalAmount * 100),
+                    UnitAmount = (long)Math.Round(dto.TotalAmount * 100, MidpointRounding.AwayFromZero),
                     Currency = "inr",
                     ProductData = new SessionLineItemPriceDataProductDataOptions // <--- Note the updated shorter name
                     {
@@ -128,14 +143,5 @@ public class PaymentService: IPaymentService
   {
     var entity = this.mapper.Map<Payment>(payload);
     await this.paymentRepository.Create(entity);
-  }
-
-  private async Task ExtendOrderExpiryOnPaymentAttempt(Guid orderId)
-  {
-    var orderRepository = await this.orderRepository.GetById(orderId)
-      ?? throw new InvalidOperationException("order related to payment is not found.");
-      
-    orderRepository.ExpiresAt = DateTime.UtcNow.AddMinutes(10);
-    await this.orderRepository.SaveChangesAsync();
   }
 }

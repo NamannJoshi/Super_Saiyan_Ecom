@@ -8,7 +8,8 @@ public interface IOrderRepository
 {
   IQueryable<Order> GetAll();
   // Untracked, newest first, with OrderItems. Pages orders, not item rows.
-  Task<PagedResult<Order>> GetOrdersPage(Guid userId, OrderStatus? status, int page, int pageSize, CancellationToken cancellationToken = default);
+  // userId == null returns every user's orders (admin listing).
+  Task<PagedResult<Order>> GetOrdersPage(Guid? userId, OrderStatus? status, int page, int pageSize, CancellationToken cancellationToken = default);
   IReadOnlyCollection<Order> GetOrderByStatus(OrderStatus status);
   Task<Order?> GetById(Guid orderId);
   // Pending orders whose ExpiresAt is before `cutoff`, with OrderItems and Payments (tracked).

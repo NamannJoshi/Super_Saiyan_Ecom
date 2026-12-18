@@ -4,7 +4,9 @@ namespace SuperSaiyanEcom.Application.Services;
 
 public interface IPaymentService
 {
-  Task<string> RedirectToPaymentGateway(PaymentRequestDto dto);
+  // Starts a payment attempt for the caller's own Pending order and returns the Stripe Checkout URL.
+  // Throws NotFoundException if the order isn't the caller's.
+  Task<string> RedirectToPaymentGateway(Guid orderId, Guid userId);
   // Verifies the Stripe signature, then records the payment result and confirms the order
   // in one transaction. Throws if the signature is invalid or processing fails (Stripe retries).
   Task HandleStripeWebhook(string json, string signature, CancellationToken cancellationToken);
