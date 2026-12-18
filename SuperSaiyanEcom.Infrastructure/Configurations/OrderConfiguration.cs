@@ -19,6 +19,8 @@ public class OrderConfiguration: IEntityTypeConfiguration<Order>
 
     builder.HasIndex(o => o.OrderNumber).IsUnique();
     builder.HasIndex(o => new { o.UserId, o.Status });
+    // "My orders" list: newest first per user.
+    builder.HasIndex(o => new { o.UserId, o.CreatedAt }).IsDescending(false, true);
 
     builder.HasOne(o => o.User)
       .WithMany()

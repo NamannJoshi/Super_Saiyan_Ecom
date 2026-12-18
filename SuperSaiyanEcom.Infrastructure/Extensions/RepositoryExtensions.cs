@@ -9,7 +9,8 @@ public static class RepositoryExtensions
 {
   public static IServiceCollection AddRepositories(this IServiceCollection services)
   {
-    services.AddScoped<IRepository<Product>, ProductRepository>();
+    services.AddScoped<IProductRepository, ProductRepository>();
+    services.AddScoped<IRepository<Product>>(sp => sp.GetRequiredService<IProductRepository>());
     services.AddScoped<IRepository<ProductCategory>, ProductCategoryRepository>();
     services.AddScoped<IRepository<Review>, ReviewRepository>();
     services.AddScoped<ICartRepository, CartRepository>();

@@ -15,7 +15,9 @@ public class Payment: AuditableEntity
   }
 
   public Guid OrderId { get; set; }
-  public string PaymentProviderId { get; set; }
+  // Both are unknown until Stripe's webhook arrives, so a Pending payment has them null.
+  public string? PaymentProviderId { get; set; }
+  public string? PaymentEventId { get; set; }
   public Order Order { get; set; }
   public decimal Amount { get; set; }
   public PaymentStatus Status { get; set; }

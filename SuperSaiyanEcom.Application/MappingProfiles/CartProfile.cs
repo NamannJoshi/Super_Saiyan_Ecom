@@ -9,6 +9,5 @@ public class CartProfile : Profile
   public CartProfile()
   {
     CreateMap<CartItem, CartItemDto>();
-    CreateMap<Cart, CartDto>();
   }
 }

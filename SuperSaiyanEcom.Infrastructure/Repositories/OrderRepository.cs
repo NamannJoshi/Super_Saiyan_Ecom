@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SuperSaiyanEcom.Application.Models;
 using SuperSaiyanEcom.Application.RepoInterfaces;
 using SuperSaiyanEcom.Domain.Entities;
 using SuperSaiyanEcom.Domain.Enums;
@@ -21,20 +22,26 @@ public class OrderRepository: IOrderRepository
     return this.dbSet;
   }
 
-  public IQueryable<Order> GetOrdersByUserId(Guid userId, OrderStatus? status = null)
+  public async Task<PagedResult<Order>> GetOrdersPage(Guid userId, OrderStatus? status, int page, int pageSize, CancellationToken cancellationToken = default)
   {
-    var query = this.dbSet
-      .Include(o => o.OrderItems)
-      .Where(
-      o => o.UserId == userId
-    );
+    var query = this.dbSet.AsNoTracking().Where(o => o.UserId == userId);
 
     if (status != null)
     {
-      query.Where(o => o.Status == status);
+      query = query.Where(o => o.Status == status);
     }
 
-    return query;
+    var total = await query.CountAsync(cancellationToken);
+
+    var items = await query
+      .OrderByDescending(o => o.CreatedAt).ThenBy(o => o.Id)
+      .Skip((page - 1) * pageSize)
+      .Take(pageSize)
+      .Include(o => o.OrderItems)
+      .AsSplitQuery()
+      .ToListAsync(cancellationToken);
+
+    return new PagedResult<Order>(items, page, pageSize, total);
   }
 
   public async Task<Order?> GetById(Guid orderId)
@@ -43,6 +50,24 @@ public class OrderRepository: IOrderRepository
       .Where(o => o.Id == orderId)
       .Include(o => o.OrderItems)
       .FirstOrDefaultAsync();
+  }
+
+  public async Task<List<Order>> ClaimExpiredPending(DateTime cutoff, int take, CancellationToken cancellationToken = default)
+  {
+    var pending = (int)OrderStatus.Pending;
+
+    var ids = await this.context.Database
+      .SqlQuery<Guid>($"SELECT \"Id\" AS \"Value\" FROM orders WHERE \"Status\" = {pending} AND \"ExpiresAt\" < {cutoff} ORDER BY \"ExpiresAt\" LIMIT {take} FOR UPDATE SKIP LOCKED")
+      .ToListAsync(cancellationToken);
+
+    if (ids.Count == 0) return new List<Order>();
+
+    return await this.dbSet
+      .Where(o => ids.Contains(o.Id))
+      .Include(o => o.OrderItems)
+      .Include(o => o.Payments)
+      .AsSplitQuery()
+      .ToListAsync(cancellationToken);
   }
 
   public IReadOnlyCollection<Order> GetOrderByStatus(OrderStatus status)

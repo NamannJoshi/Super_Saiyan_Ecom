@@ -34,6 +34,20 @@ public class ReservationRepository: Repository<Reservation>, IReservationReposit
     return await this.dbSet.Where(r => ids.Contains(r.OrderItemId)).ToListAsync(cancellationToken);
   }
 
+  public async Task<int> DeleteExpired(DateTime cutoff, int take, CancellationToken cancellationToken = default)
+  {
+    var ids = await this.dbSet
+      .Where(r => r.ExpiresAt < cutoff)
+      .OrderBy(r => r.ExpiresAt)
+      .Select(r => r.Id)
+      .Take(take)
+      .ToListAsync(cancellationToken);
+
+    if (ids.Count == 0) return 0;
+
+    return await this.dbSet.Where(r => ids.Contains(r.Id)).ExecuteDeleteAsync(cancellationToken);
+  }
+
   public async Task AddRange(IEnumerable<Reservation> reservations, CancellationToken cancellationToken = default)
   {
     await this.dbSet.AddRangeAsync(reservations, cancellationToken);

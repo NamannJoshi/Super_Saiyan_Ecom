@@ -13,6 +13,14 @@ public class UnitOfWork: IUnitOfWork
 
   public async Task ExecuteInTransaction(Func<Task> action, CancellationToken cancellationToken = default)
   {
+    // Already inside a transaction (a service calling another service): join it.
+    // The outermost caller commits or rolls back.
+    if (this.context.Database.CurrentTransaction != null)
+    {
+      await action();
+      return;
+    }
+
     await using var transaction = await this.context.Database.BeginTransactionAsync(cancellationToken);
     try
     {

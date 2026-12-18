@@ -1,6 +1,9 @@
 using AutoMapper;
+using Microsoft.Extensions.Options;
+using Stripe;
 using Stripe.Checkout;
 using SuperSaiyanEcom.Application.Models;
+using SuperSaiyanEcom.Application.Options;
 using SuperSaiyanEcom.Application.RepoInterfaces;
 using SuperSaiyanEcom.Domain.Entities;
 using SuperSaiyanEcom.Domain.Enums;
@@ -10,16 +13,32 @@ namespace SuperSaiyanEcom.Application.Services.Implementations;
 public class PaymentService: IPaymentService
 {
   private readonly IPaymentRepository paymentRepository;
+  private readonly IOrderRepository orderRepository;
   private readonly IMapper mapper;
+  private readonly IOrderService orderService;
+  private readonly IUnitOfWork unitOfWork;
+  private readonly StripeOptions stripeOptions;
 
-  public PaymentService(IPaymentRepository paymentRepository, IMapper mapper)
+  public PaymentService(
+    IPaymentRepository paymentRepository,
+    IOrderRepository orderRepository,
+    IOrderService orderService,
+    IUnitOfWork unitOfWork,
+    IOptions<StripeOptions> stripeOptions,
+    IMapper mapper)
   {
     this.paymentRepository = paymentRepository;
+    this.orderRepository = orderRepository;
+    this.orderService = orderService;
+    this.unitOfWork = unitOfWork;
+    this.stripeOptions = stripeOptions.Value;
     this.mapper = mapper;
   }
 
-public async Task<string> RedirectToPaymentGateway(PaymentRequestDto dto)
+  public async Task<string> RedirectToPaymentGateway(PaymentRequestDto dto)
   {
+    await this.ExtendOrderExpiryOnPaymentAttempt(dto.OrderId);
+    
     var options = new SessionCreateOptions
     {
         LineItems = new List<SessionLineItemOptions>
@@ -44,6 +63,15 @@ public async Task<string> RedirectToPaymentGateway(PaymentRequestDto dto)
             { "OrderId", dto.OrderId.ToString() },
             { "PaymentId", dto.PaymentId.ToString() }
         },
+        // payment_intent.* webhooks carry the PaymentIntent's metadata, not the Session's.
+        PaymentIntentData = new SessionPaymentIntentDataOptions
+        {
+            Metadata = new Dictionary<string, string>
+            {
+                { "OrderId", dto.OrderId.ToString() },
+                { "PaymentId", dto.PaymentId.ToString() }
+            },
+        },
         SuccessUrl = "http://localhost:5081/success?session_id={CHECKOUT_SESSION_ID}",
         CancelUrl = "http://localhost:5081/cancel", 
     };
@@ -53,18 +81,61 @@ public async Task<string> RedirectToPaymentGateway(PaymentRequestDto dto)
     return session.Url;
   }
  
-  public async Task ProcessPayment(Guid paymentId, string providerId, bool isSucceeded, CancellationToken cancellationToken)
+  public async Task HandleStripeWebhook(string json, string signature, CancellationToken cancellationToken)
   {
-    var payment = await this.paymentRepository.GetById(paymentId, cancellationToken);
-    payment.Status = isSucceeded ? PaymentStatus.Completed : PaymentStatus.Failed;
+    // 1. Verify the signature to ensure the request is genuinely from Stripe.
+    var stripeEvent = EventUtility.ConstructEvent(json, signature, this.stripeOptions.WebhookSecret, throwOnApiVersionMismatch: false);
 
-    payment.PaymentProviderId = providerId;
-    await this.paymentRepository.SaveChangesAsync();
+    var isSucceeded = stripeEvent.Type == EventTypes.PaymentIntentSucceeded;
+    var isFailed = stripeEvent.Type == EventTypes.PaymentIntentPaymentFailed;
+
+    // Acknowledge other event types so Stripe doesn't retry.
+    if (!isSucceeded && !isFailed) return;
+
+    // 2. Extract the PaymentIntent and our metadata. Missing metadata isn't retryable: ignore.
+    if (stripeEvent.Data.Object is not PaymentIntent paymentIntent ||
+        paymentIntent.Metadata == null ||
+        !paymentIntent.Metadata.TryGetValue("OrderId", out var orderIdStr) || !Guid.TryParse(orderIdStr, out var orderId) ||
+        !paymentIntent.Metadata.TryGetValue("PaymentId", out var paymentIdStr) || !Guid.TryParse(paymentIdStr, out var paymentId))
+    {
+      return;
+    }
+
+    // 3. Record the result and confirm the order atomically: either both happen or neither,
+    //    and an exception makes Stripe redeliver the event.
+    await this.unitOfWork.ExecuteInTransaction(async () =>
+    {
+      var payment = await this.paymentRepository.GetById(paymentId, cancellationToken)
+        ?? throw new InvalidOperationException("payment cannot be processed, as payment record cannot be found.");
+
+      if (payment.PaymentEventId == stripeEvent.Id) return;       // duplicate delivery
+      if (payment.Status == PaymentStatus.Completed) return;      // never downgrade a paid payment
+
+      payment.Status = isSucceeded ? PaymentStatus.Completed : PaymentStatus.Failed;
+      payment.PaymentProviderId = paymentIntent.Id;
+      payment.PaymentEventId = stripeEvent.Id;
+      await this.paymentRepository.SaveChangesAsync(cancellationToken);
+
+      if (isSucceeded)
+      {
+        // Joins this transaction (see UnitOfWork).
+        await this.orderService.ConfirmOrder(orderId);
+      }
+    }, cancellationToken);
   }
 
   public async Task Create(PaymentDto payload)
   {
     var entity = this.mapper.Map<Payment>(payload);
     await this.paymentRepository.Create(entity);
+  }
+
+  private async Task ExtendOrderExpiryOnPaymentAttempt(Guid orderId)
+  {
+    var orderRepository = await this.orderRepository.GetById(orderId)
+      ?? throw new InvalidOperationException("order related to payment is not found.");
+      
+    orderRepository.ExpiresAt = DateTime.UtcNow.AddMinutes(10);
+    await this.orderRepository.SaveChangesAsync();
   }
 }

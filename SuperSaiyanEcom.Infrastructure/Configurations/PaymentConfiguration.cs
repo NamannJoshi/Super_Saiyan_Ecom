@@ -20,5 +20,6 @@ public class PaymentConfiguration: IEntityTypeConfiguration<Payment>
 
     builder.HasIndex(p => p.OrderId);
     builder.HasIndex(p => p.PaymentProviderId);
+    builder.HasIndex(p => p.PaymentEventId).IsUnique();
   }
 }

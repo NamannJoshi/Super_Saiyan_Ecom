@@ -13,6 +13,9 @@ public interface IReservationRepository: IRepository<Reservation>
 
   Task<List<Reservation>> GetByOrderItemIds(IEnumerable<Guid> orderItemIds, CancellationToken cancellationToken = default);
 
+  // Deletes up to `take` reservations whose ExpiresAt is before `cutoff`. Returns the number removed.
+  Task<int> DeleteExpired(DateTime cutoff, int take, CancellationToken cancellationToken = default);
+
   Task AddRange(IEnumerable<Reservation> reservations, CancellationToken cancellationToken = default);
   void RemoveRange(IEnumerable<Reservation> reservations);
 }

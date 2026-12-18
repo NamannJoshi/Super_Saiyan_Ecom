@@ -1,4 +1,5 @@
 using Microsoft.OpenApi;
+using SuperSaiyanEcom.Api.BackgroundServices;
 using SuperSaiyanEcom.Api.ExceptionHandling;
 using SuperSaiyanEcom.Api.Extensions;
 using SuperSaiyanEcom.Application.Extensions;
@@ -14,6 +15,8 @@ builder.Services.AddRepositories();
 builder.Services.AddApplicationServices();
 builder.Services.AddPaymentDeps();
 builder.Services.AddJwtAuthentication(config);
+builder.Services.Configure<ExpirySweeperOptions>(config.GetSection(ExpirySweeperOptions.SectionName));
+builder.Services.AddHostedService<ExpirySweeperWorker>();
 builder.Services.AddAutoMapper(cfg => cfg.AddMaps(typeof(ProductProfile).Assembly));
 
 builder.Services.AddControllers();

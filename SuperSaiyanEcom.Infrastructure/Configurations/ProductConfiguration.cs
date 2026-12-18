@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using NpgsqlTypes;
 using SuperSaiyanEcom.Domain.Entities;
 
 namespace SuperSaiyanEcom.Infrastructure.Configurations;
@@ -24,5 +25,18 @@ public class ProductConfiguration: IEntityTypeConfiguration<Product>
     builder.Property(p => p.Price).HasPrecision(8,2);
 
     builder.HasIndex(p => new { p.CategoryId, p.IsActive });
+
+    // Catalogue browse (newest first): keyset on (CreatedAt, Id) over active products.
+    builder.HasIndex(p => new { p.CreatedAt, p.Id })
+      .IsDescending()
+      .HasFilter("\"IsActive\" = true");
+
+    // Full-text search. Shadow property: keeps Npgsql types out of the Domain project.
+    builder.Property<NpgsqlTsVector>("SearchVector")
+      .HasColumnType("tsvector")
+      .HasComputedColumnSql(
+        "to_tsvector('english', coalesce(\"Title\", '') || ' ' || coalesce(\"Description\", ''))",
+        stored: true);
+    builder.HasIndex("SearchVector").HasMethod("GIN");
   }
 }

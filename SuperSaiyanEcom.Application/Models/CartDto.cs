@@ -4,10 +4,12 @@ namespace SuperSaiyanEcom.Application.Models;
 
 public class CartDto
 {
-  public Guid UserId { get; private set; }
-  public CartStatus Status { get; private set; }
-  public Guid? ShippingAddressId { get; private set; }
-  public IReadOnlyCollection<CartItemDto> CartItems { get; set; }
+  public Guid UserId { get; set; }
+  public CartStatus Status { get; set; }
+  public Guid? ShippingAddressId { get; set; }
+  // One page of lines. TotalCount on the page is the number of lines in the whole cart.
+  public PagedResult<CartItemDto> CartItems { get; set; } = new([], 1, 1, 0);
+  // Over the whole cart, not just this page.
   public decimal SubTotal { get; set; }
 }
 

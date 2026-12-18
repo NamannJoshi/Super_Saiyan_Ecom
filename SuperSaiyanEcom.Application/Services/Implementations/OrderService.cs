@@ -1,3 +1,5 @@
+using AutoMapper;
+using SuperSaiyanEcom.Application.Models;
 using SuperSaiyanEcom.Application.RepoInterfaces;
 using SuperSaiyanEcom.Domain.Entities;
 using SuperSaiyanEcom.Domain.Enums;
@@ -10,22 +12,26 @@ public class OrderService: IOrderService
   private readonly ICartRepository cartRepository;
   private readonly IReservationRepository reservationRepository;
   private readonly IUnitOfWork unitOfWork;
+  private readonly IMapper mapper;
 
   public OrderService(
     IOrderRepository orderRepository,
     ICartRepository cartRepository,
     IReservationRepository reservationRepository,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    IMapper mapper)
   {
     this.orderRepository = orderRepository;
     this.cartRepository = cartRepository;
     this.reservationRepository = reservationRepository;
     this.unitOfWork = unitOfWork;
+    this.mapper = mapper;
   }
 
-  public IQueryable<Order> GetOrdersByUserId(Guid userId, OrderStatus? orderStatus = null)
+  public async Task<PagedResult<OrderDto>> GetOrdersByUserId(Guid userId, OrderStatus? orderStatus, PageRequest paging, CancellationToken cancellationToken = default)
   {
-    return this.orderRepository.GetOrdersByUserId(userId, orderStatus);
+    var page = await this.orderRepository.GetOrdersPage(userId, orderStatus, paging.Page, paging.PageSize, cancellationToken);
+    return page.Map(this.mapper.Map<OrderDto>);
   }
 
   public async Task CancelOrder(Guid orderId)

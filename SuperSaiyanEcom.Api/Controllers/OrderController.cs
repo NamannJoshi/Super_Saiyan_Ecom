@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SuperSaiyanEcom.Api.Extensions;
@@ -14,19 +13,20 @@ namespace SuperSaiyanEcom.Api.Controllers;
 public class OrderController : ControllerBase
 {
   private readonly IOrderService orderService;
-  private readonly IMapper mapper;
 
-  public OrderController(IOrderService orderService, IMapper mapper)
+  public OrderController(IOrderService orderService)
   {
     this.orderService = orderService;
-    this.mapper = mapper;
   }
 
+  // GET api/orders?status=&page=&pageSize=
   [HttpGet]
-  public ActionResult<IReadOnlyCollection<OrderDto>> Get([FromQuery] OrderStatus? status)
+  public async Task<ActionResult<PagedResult<OrderDto>>> Get(
+    [FromQuery] OrderStatus? status,
+    [FromQuery] PageRequest paging,
+    CancellationToken cancellationToken)
   {
-    var orders = this.orderService.GetOrdersByUserId(this.User.GetUserId(), status).ToList();
-    return Ok(this.mapper.Map<IReadOnlyCollection<OrderDto>>(orders));
+    return Ok(await this.orderService.GetOrdersByUserId(this.User.GetUserId(), status, paging, cancellationToken));
   }
 
   [HttpPost("checkout")]

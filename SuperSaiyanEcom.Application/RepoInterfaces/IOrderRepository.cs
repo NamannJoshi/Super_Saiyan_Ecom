@@ -1,3 +1,4 @@
+using SuperSaiyanEcom.Application.Models;
 using SuperSaiyanEcom.Domain.Entities;
 using SuperSaiyanEcom.Domain.Enums;
 
@@ -6,9 +7,14 @@ namespace SuperSaiyanEcom.Application.RepoInterfaces;
 public interface IOrderRepository
 {
   IQueryable<Order> GetAll();
-  IQueryable<Order> GetOrdersByUserId(Guid userId, OrderStatus? status);
+  // Untracked, newest first, with OrderItems. Pages orders, not item rows.
+  Task<PagedResult<Order>> GetOrdersPage(Guid userId, OrderStatus? status, int page, int pageSize, CancellationToken cancellationToken = default);
   IReadOnlyCollection<Order> GetOrderByStatus(OrderStatus status);
   Task<Order?> GetById(Guid orderId);
+  // Pending orders whose ExpiresAt is before `cutoff`, with OrderItems and Payments (tracked).
+  // Row-locks them (FOR UPDATE SKIP LOCKED), so concurrent sweepers never pick the same order.
+  // Must be called inside a transaction.
+  Task<List<Order>> ClaimExpiredPending(DateTime cutoff, int take, CancellationToken cancellationToken = default);
   Task Create(Order entity);
   void Remove(Order entity);
   Task SaveChangesAsync();
