@@ -42,9 +42,9 @@ public class OrderController : ControllerBase
   }
 
   [HttpPost("checkout")]
-  public async Task<IActionResult> Checkout()
+  public async Task<IActionResult> Checkout([FromBody] CheckoutRequestDto? request)
   {
-    await this.orderService.Checkout(this.User.GetUserId());
+    await this.orderService.Checkout(this.User.GetUserId(), request?.ShippingAddressId);
     return NoContent();
   }
 

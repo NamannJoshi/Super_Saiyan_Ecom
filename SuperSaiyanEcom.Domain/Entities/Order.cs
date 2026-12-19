@@ -5,9 +5,10 @@ namespace SuperSaiyanEcom.Domain.Entities;
 public class Order: AuditableEntity
 {
   public Order() {}
-  public Order(Guid userId, IReadOnlyCollection<CartItem> cartItems)
+  public Order(Guid userId, IReadOnlyCollection<CartItem> cartItems, ShippingAddress shippingAddress)
   {
     this.UserId = userId;
+    this.ShipTo = ShippingInfo.From(shippingAddress);
     this.Status = OrderStatus.Pending;
     this.ExpiresAt = DateTime.UtcNow.AddMinutes(30);
 
@@ -23,6 +24,9 @@ public class Order: AuditableEntity
   public Guid UserId { get; set; }
   public User User { get; set; }
   public OrderStatus Status { get; set; }
+  // Delivery address as it was at checkout. Null only for orders created before this existed.
+  // A copy, not a link: later edits or deletion of the user's saved address don't affect the order.
+  public ShippingInfo? ShipTo { get; set; }
   public decimal TotalPrice { get; set; }
   public DateTime ExpiresAt { get; set; }
   public ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();

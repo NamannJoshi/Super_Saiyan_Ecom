@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218095138_AddPaymentEventIdAndNullableProviderFields";
+    public override string LastMigrationId => "20261218123153_AddOrderShippingSnapshot";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -419,25 +419,49 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("City")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
+
+                b.Property<string>("Country")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
 
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("HouseNo")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
 
                 b.Property<bool>("IsActive")
                     .HasColumnType("boolean");
 
+                b.Property<string>("Phone")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.Property<string>("PostalCode")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<string>("RecipientName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
                 b.Property<string>("State")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
 
                 b.Property<string>("Street")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
 
                 b.Property<DateTime?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");
@@ -498,7 +522,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("SuperSaiyanEcom.Domain.Entities.ShippingAddress", "ShippingAddress")
                     .WithMany()
                     .HasForeignKey("ShippingAddressId")
-                    .OnDelete(DeleteBehavior.NoAction);
+                    .OnDelete(DeleteBehavior.SetNull);
 
                 b.HasOne("SuperSaiyanEcom.Domain.Entities.User", "User")
                     .WithMany()
@@ -537,6 +561,61 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
+
+                b.OwnsOne("SuperSaiyanEcom.Domain.Entities.ShippingInfo", "ShipTo", b1 =>
+                    {
+                        b1.Property<Guid>("OrderId")
+                            .HasColumnType("uuid");
+
+                        b1.Property<string>("City")
+                            .IsRequired()
+                            .HasMaxLength(128)
+                            .HasColumnType("character varying(128)");
+
+                        b1.Property<string>("Country")
+                            .IsRequired()
+                            .HasMaxLength(64)
+                            .HasColumnType("character varying(64)");
+
+                        b1.Property<string>("HouseNo")
+                            .IsRequired()
+                            .HasMaxLength(64)
+                            .HasColumnType("character varying(64)");
+
+                        b1.Property<string>("Phone")
+                            .IsRequired()
+                            .HasMaxLength(32)
+                            .HasColumnType("character varying(32)");
+
+                        b1.Property<string>("PostalCode")
+                            .IsRequired()
+                            .HasMaxLength(16)
+                            .HasColumnType("character varying(16)");
+
+                        b1.Property<string>("RecipientName")
+                            .IsRequired()
+                            .HasMaxLength(200)
+                            .HasColumnType("character varying(200)");
+
+                        b1.Property<string>("State")
+                            .IsRequired()
+                            .HasMaxLength(128)
+                            .HasColumnType("character varying(128)");
+
+                        b1.Property<string>("Street")
+                            .IsRequired()
+                            .HasMaxLength(256)
+                            .HasColumnType("character varying(256)");
+
+                        b1.HasKey("OrderId");
+
+                        b1.ToTable("orders");
+
+                        b1.WithOwner()
+                            .HasForeignKey("OrderId");
+                    });
+
+                b.Navigation("ShipTo");
 
                 b.Navigation("User");
             });

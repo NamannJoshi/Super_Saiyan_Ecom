@@ -15,5 +15,7 @@ public interface IOrderService
   Task UpdateOrderStatus(Guid orderId, OrderStatus status);
   // Admin: removes a Pending or Cancelled order (nothing paid or deducted). Others conflict.
   Task DeleteOrder(Guid orderId);
-  Task Checkout(Guid userId);
+  // Needs a shipping address: the given id, else the one chosen on the cart. It must belong to the
+  // caller (NotFoundException otherwise) and is copied onto the order as a snapshot.
+  Task Checkout(Guid userId, Guid? shippingAddressId);
 }

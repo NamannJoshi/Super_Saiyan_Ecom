@@ -9,6 +9,8 @@ public class OrderDto
   public OrderStatus Status { get; set; }
   public decimal TotalPrice { get; set; }
   public DateTime ExpiresAt { get; set; }
+  // Null only for orders placed before addresses were captured.
+  public ShippingInfoDto? ShipTo { get; set; }
   public IReadOnlyCollection<OrderItemDto> OrderItems { get; set; }
 }
 

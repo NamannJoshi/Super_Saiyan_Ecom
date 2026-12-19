@@ -12,6 +12,7 @@ public class OrderService: IOrderService
   private readonly IOrderRepository orderRepository;
   private readonly ICartRepository cartRepository;
   private readonly IReservationRepository reservationRepository;
+  private readonly IShippingAddressRepository shippingAddressRepository;
   private readonly IUnitOfWork unitOfWork;
   private readonly IMapper mapper;
 
@@ -19,12 +20,14 @@ public class OrderService: IOrderService
     IOrderRepository orderRepository,
     ICartRepository cartRepository,
     IReservationRepository reservationRepository,
+    IShippingAddressRepository shippingAddressRepository,
     IUnitOfWork unitOfWork,
     IMapper mapper)
   {
     this.orderRepository = orderRepository;
     this.cartRepository = cartRepository;
     this.reservationRepository = reservationRepository;
+    this.shippingAddressRepository = shippingAddressRepository;
     this.unitOfWork = unitOfWork;
     this.mapper = mapper;
   }
@@ -129,7 +132,7 @@ public class OrderService: IOrderService
     });
   }
 
-  public async Task Checkout(Guid userId)
+  public async Task Checkout(Guid userId, Guid? shippingAddressId)
   {
     await this.unitOfWork.ExecuteInTransaction(async () =>
     {
@@ -138,6 +141,13 @@ public class OrderService: IOrderService
 
       if (activeCart.CartItems.Count == 0)
         throw new InvalidOperationException("cart is empty.");
+
+      var addressId = shippingAddressId ?? activeCart.ShippingAddressId
+        ?? throw new InvalidOperationException("shipping address is required.");
+
+      // Only the caller's own address; someone else's behaves as missing.
+      var address = await this.shippingAddressRepository.GetOwned(addressId, userId)
+        ?? throw new NotFoundException("shipping address doesn't exist.");
 
       var productIds = activeCart.CartItems.Select(ci => ci.ProductId).ToList();
 
@@ -157,7 +167,7 @@ public class OrderService: IOrderService
           throw new InvalidOperationException($"insufficient stock for {product.Title}: requested {item.Quantity}, available {available}.");
       }
 
-      var order = new Order(userId, activeCart.CartItems);
+      var order = new Order(userId, activeCart.CartItems, address);
       await this.orderRepository.Create(order);
 
       var reservations = order.OrderItems.Select(oi =>

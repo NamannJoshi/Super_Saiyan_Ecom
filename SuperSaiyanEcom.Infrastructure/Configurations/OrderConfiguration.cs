@@ -27,6 +27,19 @@ public class OrderConfiguration: IEntityTypeConfiguration<Order>
       .HasForeignKey(o => o.UserId)
       .OnDelete(DeleteBehavior.Restrict);
 
+    // Optional owned snapshot: columns are nullable so pre-existing orders stay valid.
+    builder.OwnsOne(o => o.ShipTo, s =>
+    {
+      s.Property(x => x.RecipientName).HasMaxLength(200);
+      s.Property(x => x.Phone).HasMaxLength(32);
+      s.Property(x => x.HouseNo).HasMaxLength(64);
+      s.Property(x => x.Street).HasMaxLength(256);
+      s.Property(x => x.City).HasMaxLength(128);
+      s.Property(x => x.State).HasMaxLength(128);
+      s.Property(x => x.PostalCode).HasMaxLength(16);
+      s.Property(x => x.Country).HasMaxLength(64);
+    });
+
     builder.HasMany(o => o.OrderItems)
       .WithOne(oi => oi.Order)
       .HasForeignKey(oi => oi.OrderId)

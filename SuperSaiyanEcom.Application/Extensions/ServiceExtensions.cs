@@ -16,6 +16,7 @@ public static class ServiceExtensions
     services.AddScoped<ICartService, CartService>();
     services.AddScoped<IOrderService, OrderService>();
     services.AddScoped<IExpirySweeperService, ExpirySweeperService>();
+    services.AddScoped<IShippingAddressService, ShippingAddressService>();
 
     return services;
   }

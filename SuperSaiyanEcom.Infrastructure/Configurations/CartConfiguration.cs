@@ -30,7 +30,7 @@ public class CartConfiguration: IEntityTypeConfiguration<Cart>
     builder.HasOne(c => c.ShippingAddress)
       .WithMany()
       .HasForeignKey(c => c.ShippingAddressId)
-      .OnDelete(DeleteBehavior.NoAction);
+      .OnDelete(DeleteBehavior.SetNull);
 
     builder.HasMany(c => c.CartItems)
       .WithOne(ci => ci.Cart)
