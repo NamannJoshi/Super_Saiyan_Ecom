@@ -8,14 +8,17 @@ public class ExpirySweeperService: IExpirySweeperService
   private readonly IOrderRepository orderRepository;
   private readonly IReservationRepository reservationRepository;
   private readonly IRefreshTokenRepository refreshTokenRepository;
+  private readonly IPasswordResetTokenRepository passwordResetTokenRepository;
   private readonly IUnitOfWork unitOfWork;
 
   public ExpirySweeperService(
     IOrderRepository orderRepository,
     IReservationRepository reservationRepository,
     IRefreshTokenRepository refreshTokenRepository,
+    IPasswordResetTokenRepository passwordResetTokenRepository,
     IUnitOfWork unitOfWork)
   {
+    this.passwordResetTokenRepository = passwordResetTokenRepository;
     this.orderRepository = orderRepository;
     this.reservationRepository = reservationRepository;
     this.refreshTokenRepository = refreshTokenRepository;
@@ -29,7 +32,23 @@ public class ExpirySweeperService: IExpirySweeperService
 
     var refreshTokens = await this.DeleteExpiredRefreshTokens(utcNow, batchSize, cancellationToken);
 
-    return new ExpirySweepResult(cancelled, deleted, released, refreshTokens);
+    var resetTokens = await this.DeleteExpiredPasswordResetTokens(utcNow, batchSize, cancellationToken);
+
+    return new ExpirySweepResult(cancelled, deleted, released, refreshTokens, resetTokens);
+  }
+
+  private async Task<int> DeleteExpiredPasswordResetTokens(DateTime cutoff, int batchSize, CancellationToken cancellationToken)
+  {
+    var total = 0;
+    int batch;
+
+    do
+    {
+      batch = await this.passwordResetTokenRepository.DeleteExpired(cutoff, batchSize, cancellationToken);
+      total += batch;
+    } while (batch == batchSize && !cancellationToken.IsCancellationRequested);
+
+    return total;
   }
 
   private async Task<int> DeleteExpiredRefreshTokens(DateTime cutoff, int batchSize, CancellationToken cancellationToken)

@@ -24,6 +24,29 @@ public class LoginRequest
   public string Password { get; set; } = string.Empty;
 }
 
+public class ForgotPasswordRequest
+{
+  [Required, EmailAddress, StringLength(512)]
+  public string Email { get; set; } = string.Empty;
+}
+
+public class ResetPasswordRequest
+{
+  [Required]
+  public Guid UserId { get; set; }
+
+  /// <summary>The secret from the emailed link. The userId alone is not enough to reset a password.</summary>
+  [Required, StringLength(256)]
+  public string Token { get; set; } = string.Empty;
+
+  // BCrypt only uses the first 72 bytes of its input.
+  [Required, StringLength(72, MinimumLength = 8)]
+  public string NewPassword { get; set; } = string.Empty;
+
+  [Required, Compare(nameof(NewPassword), ErrorMessage = "Passwords do not match.")]
+  public string ConfirmNewPassword { get; set; } = string.Empty;
+}
+
 public class AuthResponse
 {
   public string Token { get; set; } = string.Empty;

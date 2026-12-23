@@ -3,12 +3,24 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using SuperSaiyanEcom.Application.Options;
 using SuperSaiyanEcom.Application.Services;
+using SuperSaiyanEcom.Infrastructure.Email;
 using SuperSaiyanEcom.Infrastructure.Security;
 
 namespace SuperSaiyanEcom.Api.Extensions;
 
 public static class AuthExtensions
 {
+  public static IServiceCollection AddEmailAndPasswordReset(this IServiceCollection services, IConfiguration config)
+  {
+    var email = config.GetSection(EmailSettings.SectionName).Get<EmailSettings>() ?? new EmailSettings();
+    var reset = config.GetSection(PasswordResetSettings.SectionName).Get<PasswordResetSettings>() ?? new PasswordResetSettings();
+
+    services.AddSingleton(email);
+    services.AddSingleton(reset);
+    services.AddSingleton<IEmailSender, SmtpEmailSender>();
+    return services;
+  }
+
   public static IServiceCollection AddJwtAuthentication(this IServiceCollection services, IConfiguration config)
   {
     var settings = config.GetSection(JwtSettings.SectionName).Get<JwtSettings>() ?? new JwtSettings();

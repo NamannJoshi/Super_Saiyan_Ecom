@@ -19,6 +19,7 @@ public class AppDbContext: DbContext
   public DbSet<Reservation> Reservations { get; set; }
   public DbSet<ShippingAddress> ShippingAddresses { get; set; }
   public DbSet<RefreshToken> RefreshTokens { get; set; }
+  public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
 
   protected override void OnModelCreating(ModelBuilder modelBuilder)
   {

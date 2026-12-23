@@ -52,6 +52,12 @@ public class JwtTokenService : IJwtTokenService
     return new RefreshTokenResult(raw, this.HashRefreshToken(raw), expiresAt);
   }
 
+  public ResetTokenResult GenerateResetToken()
+  {
+    var raw = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
+    return new ResetTokenResult(raw, this.HashRefreshToken(raw));
+  }
+
   // The token is 512 random bits, so a fast unsalted hash is fine (nothing to brute-force).
   public string HashRefreshToken(string rawToken)
   {

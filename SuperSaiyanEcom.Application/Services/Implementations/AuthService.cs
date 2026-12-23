@@ -1,6 +1,8 @@
 using AutoMapper;
+using Microsoft.Extensions.Logging;
 using SuperSaiyanEcom.Application.Exceptions;
 using SuperSaiyanEcom.Application.Models;
+using SuperSaiyanEcom.Application.Options;
 using SuperSaiyanEcom.Application.RepoInterfaces;
 using SuperSaiyanEcom.Domain.Entities;
 
@@ -18,19 +20,31 @@ public class AuthService : IAuthService
   private readonly IUnitOfWork unitOfWork;
   private readonly IJwtTokenService tokens;
   private readonly IMapper mapper;
+  private readonly IPasswordResetTokenRepository resetTokens;
+  private readonly IEmailSender emailSender;
+  private readonly PasswordResetSettings resetSettings;
+  private readonly ILogger<AuthService> logger;
 
   public AuthService(
     IUserRepository users,
     IRefreshTokenRepository refreshTokens,
     IUnitOfWork unitOfWork,
     IJwtTokenService tokens,
-    IMapper mapper)
+    IMapper mapper,
+    IPasswordResetTokenRepository resetTokens,
+    IEmailSender emailSender,
+    PasswordResetSettings resetSettings,
+    ILogger<AuthService> logger)
   {
     this.users = users;
     this.refreshTokens = refreshTokens;
     this.unitOfWork = unitOfWork;
     this.tokens = tokens;
     this.mapper = mapper;
+    this.resetTokens = resetTokens;
+    this.emailSender = emailSender;
+    this.resetSettings = resetSettings;
+    this.logger = logger;
   }
 
   public async Task<AuthResult> Register(RegisterRequest request, CancellationToken cancellationToken = default)
@@ -118,6 +132,67 @@ public class AuthService : IAuthService
 
     await this.refreshTokens.RevokeFamily(stored.FamilyId, cancellationToken);
   }
+
+  public async Task ForgotPassword(ForgotPasswordRequest request, CancellationToken cancellationToken = default)
+  {
+    var user = await this.users.GetByEmail(NormalizeEmail(request.Email), cancellationToken);
+    if (user is null) return;
+
+    var token = this.tokens.GenerateResetToken();
+    var expiresAt = DateTime.UtcNow.AddMinutes(this.resetSettings.TokenMinutes);
+
+    await this.unitOfWork.ExecuteInTransaction(async () =>
+    {
+      // Only the newest link should work.
+      await this.resetTokens.InvalidateForUser(user.Id, cancellationToken);
+      await this.resetTokens.Create(new PasswordResetToken(user.Id, token.Hash, expiresAt), cancellationToken);
+      await this.resetTokens.SaveChangesAsync(cancellationToken);
+    }, cancellationToken);
+
+    // After the commit; a mail failure must not change the response (that would reveal the email exists).
+    try
+    {
+      var link = $"{this.resetSettings.FrontendResetUrl}?userId={user.Id}&token={Uri.EscapeDataString(token.Token)}";
+      await this.emailSender.Send(user.Email, "Reset your password", BuildResetEmail(link, this.resetSettings.TokenMinutes), cancellationToken);
+    }
+    catch (Exception ex) when (ex is not OperationCanceledException)
+    {
+      this.logger.LogError(ex, "Failed to send password-reset email for user {UserId}.", user.Id);
+    }
+  }
+
+  public async Task<bool> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken = default)
+  {
+    var stored = await this.resetTokens.GetByHash(this.tokens.HashRefreshToken(request.Token), cancellationToken);
+    if (stored is null || stored.UserId != request.UserId || !stored.IsActive(DateTime.UtcNow))
+      return false;
+
+    var user = await this.users.GetById(new object[] { stored.UserId }, cancellationToken);
+    if (user is null) return false;
+
+    var hash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword, WorkFactor);
+    var succeeded = false;
+
+    await this.unitOfWork.ExecuteInTransaction(async () =>
+    {
+      // Atomic: a parallel request using the same link loses the race and changes nothing.
+      if (!await this.resetTokens.TryMarkUsed(stored.Id, cancellationToken)) return;
+
+      user.HashedPassword = hash;
+      await this.users.SaveChangesAsync(cancellationToken);
+
+      // Whoever held the old password (or a stolen session) must sign in again.
+      await this.refreshTokens.RevokeAllForUser(user.Id, cancellationToken);
+      succeeded = true;
+    }, cancellationToken);
+
+    return succeeded;
+  }
+
+  private static string BuildResetEmail(string link, int minutes) =>
+    $"<p>We received a request to reset your password.</p>" +
+    $"<p><a href=\"{System.Net.WebUtility.HtmlEncode(link)}\">Reset your password</a></p>" +
+    $"<p>This link expires in {minutes} minutes and can be used once. If you didn't ask for this, ignore this email.</p>";
 
   private async Task<AuthResult> IssueTokens(User user, Guid familyId, CancellationToken cancellationToken)
   {

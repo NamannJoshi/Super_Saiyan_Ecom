@@ -33,6 +33,14 @@ public class RefreshTokenRepository : Repository<RefreshToken>, IRefreshTokenRep
       .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), cancellationToken);
   }
 
+  public async Task RevokeAllForUser(Guid userId, CancellationToken cancellationToken = default)
+  {
+    var now = DateTime.UtcNow;
+    await this.dbSet
+      .Where(t => t.UserId == userId && t.RevokedAt == null)
+      .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), cancellationToken);
+  }
+
   public async Task<int> DeleteExpired(DateTime cutoff, int take, CancellationToken cancellationToken = default)
   {
     var ids = await this.dbSet

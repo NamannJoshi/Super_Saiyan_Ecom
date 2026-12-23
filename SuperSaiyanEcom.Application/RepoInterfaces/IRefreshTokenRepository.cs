@@ -13,6 +13,10 @@ public interface IRefreshTokenRepository : IRepository<RefreshToken>
   Task<bool> TryRevoke(Guid id, Guid? replacedByTokenId, CancellationToken cancellationToken = default);
 
   Task RevokeFamily(Guid familyId, CancellationToken cancellationToken = default);
+
+  /// <summary>Revokes every active refresh token of the user (all devices).</summary>
+  Task RevokeAllForUser(Guid userId, CancellationToken cancellationToken = default);
+
   /// <summary>Deletes up to <paramref name="take"/> tokens whose ExpiresAt is before <paramref name="cutoff"/>.</summary>
   /// <returns>How many were deleted.</returns>
   Task<int> DeleteExpired(DateTime cutoff, int take, CancellationToken cancellationToken = default);

@@ -15,6 +15,8 @@ builder.Services.AddRepositories();
 builder.Services.AddApplicationServices();
 builder.Services.AddPaymentDeps();
 builder.Services.AddJwtAuthentication(config);
+builder.Services.AddEmailAndPasswordReset(config);
+builder.Services.AddAppRateLimiting();
 builder.Services.Configure<ExpirySweeperOptions>(config.GetSection(ExpirySweeperOptions.SectionName));
 builder.Services.AddHostedService<ExpirySweeperWorker>();
 builder.Services.AddAutoMapper(cfg => cfg.AddMaps(typeof(ProductProfile).Assembly));
@@ -57,6 +59,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

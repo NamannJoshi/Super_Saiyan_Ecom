@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221055307_AddRefreshTokens";
+    public override string LastMigrationId => "20261223061133_AddPasswordResetTokens";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -190,6 +190,39 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CX_UnitPrice_Non_Negative", "\"UnitPrice\" >= 0");
                     });
+            });
+
+        modelBuilder.Entity("SuperSaiyanEcom.Domain.Entities.PasswordResetToken", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<DateTime?>("UsedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique();
+
+                b.HasIndex("UserId");
+
+                b.ToTable("password_reset_tokens");
             });
 
         modelBuilder.Entity("SuperSaiyanEcom.Domain.Entities.Payment", b =>
@@ -678,6 +711,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Order");
 
                 b.Navigation("Product");
+            });
+
+        modelBuilder.Entity("SuperSaiyanEcom.Domain.Entities.PasswordResetToken", b =>
+            {
+                b.HasOne("SuperSaiyanEcom.Domain.Entities.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("SuperSaiyanEcom.Domain.Entities.Payment", b =>

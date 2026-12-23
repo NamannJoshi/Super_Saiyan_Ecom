@@ -1,6 +1,6 @@
 namespace SuperSaiyanEcom.Application.Services;
 
-public record ExpirySweepResult(int OrdersCancelled, int OrdersDeleted, int ReservationsReleased, int RefreshTokensDeleted);
+public record ExpirySweepResult(int OrdersCancelled, int OrdersDeleted, int ReservationsReleased, int RefreshTokensDeleted, int PasswordResetTokensDeleted);
 
 public interface IExpirySweeperService
 {

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SuperSaiyanEcom.Api.Extensions;
 using SuperSaiyanEcom.Application.Models;
 using SuperSaiyanEcom.Application.Options;
@@ -73,6 +74,30 @@ public class AuthController : ControllerBase
     if (!string.IsNullOrEmpty(raw))
       await this.authService.Logout(raw, cancellationToken);
 
+    this.ClearRefreshCookie();
+    return NoContent();
+  }
+
+  [HttpPost("forgot-password")]
+  [AllowAnonymous]
+  [EnableRateLimiting(RateLimitPolicies.PasswordReset)]
+  public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request, CancellationToken cancellationToken)
+  {
+    // Always 204: the response must not reveal whether the email is registered.
+    await this.authService.ForgotPassword(request, cancellationToken);
+    return NoContent();
+  }
+
+  [HttpPost("reset-password")]
+  [AllowAnonymous]
+  [EnableRateLimiting(RateLimitPolicies.PasswordReset)]
+  public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request, CancellationToken cancellationToken)
+  {
+    var ok = await this.authService.ResetPassword(request, cancellationToken);
+    if (!ok)
+      return BadRequest(new ProblemDetails { Title = "Reset failed", Detail = "This reset link is invalid or has expired.", Status = StatusCodes.Status400BadRequest });
+
+    // Any refresh cookie on this browser was just revoked server-side.
     this.ClearRefreshCookie();
     return NoContent();
   }
