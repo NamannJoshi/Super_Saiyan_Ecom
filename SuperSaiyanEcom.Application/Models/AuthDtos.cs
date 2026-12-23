@@ -30,3 +30,9 @@ public class AuthResponse
   public DateTime ExpiresAt { get; set; }
   public UserReadDto User { get; set; } = new();
 }
+
+/// <summary>
+/// What the auth service hands the controller: the JSON body plus the raw refresh token,
+/// which the controller puts in an HttpOnly cookie. It is never serialized into the body.
+/// </summary>
+public record AuthResult(AuthResponse Response, string RefreshToken, DateTime RefreshTokenExpiresAt);

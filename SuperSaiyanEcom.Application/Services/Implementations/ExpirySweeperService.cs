@@ -7,15 +7,18 @@ public class ExpirySweeperService: IExpirySweeperService
 {
   private readonly IOrderRepository orderRepository;
   private readonly IReservationRepository reservationRepository;
+  private readonly IRefreshTokenRepository refreshTokenRepository;
   private readonly IUnitOfWork unitOfWork;
 
   public ExpirySweeperService(
     IOrderRepository orderRepository,
     IReservationRepository reservationRepository,
+    IRefreshTokenRepository refreshTokenRepository,
     IUnitOfWork unitOfWork)
   {
     this.orderRepository = orderRepository;
     this.reservationRepository = reservationRepository;
+    this.refreshTokenRepository = refreshTokenRepository;
     this.unitOfWork = unitOfWork;
   }
 
@@ -24,7 +27,23 @@ public class ExpirySweeperService: IExpirySweeperService
     var (cancelled, deleted) = await this.CancelAbandonedOrders(utcNow - orderGrace, batchSize, cancellationToken);
     var released = await this.DeleteExpiredReservations(utcNow, batchSize, cancellationToken);
 
-    return new ExpirySweepResult(cancelled, deleted, released);
+    var refreshTokens = await this.DeleteExpiredRefreshTokens(utcNow, batchSize, cancellationToken);
+
+    return new ExpirySweepResult(cancelled, deleted, released, refreshTokens);
+  }
+
+  private async Task<int> DeleteExpiredRefreshTokens(DateTime cutoff, int batchSize, CancellationToken cancellationToken)
+  {
+    var total = 0;
+    int batch;
+
+    do
+    {
+      batch = await this.refreshTokenRepository.DeleteExpired(cutoff, batchSize, cancellationToken);
+      total += batch;
+    } while (batch == batchSize && !cancellationToken.IsCancellationRequested);
+
+    return total;
   }
 
   private async Task<(int Cancelled, int Deleted)> CancelAbandonedOrders(DateTime cutoff, int batchSize, CancellationToken cancellationToken)

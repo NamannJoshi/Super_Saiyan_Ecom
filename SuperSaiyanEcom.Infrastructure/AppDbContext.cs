@@ -18,6 +18,7 @@ public class AppDbContext: DbContext
   public DbSet<Payment> Payments { get; set; }
   public DbSet<Reservation> Reservations { get; set; }
   public DbSet<ShippingAddress> ShippingAddresses { get; set; }
+  public DbSet<RefreshToken> RefreshTokens { get; set; }
 
   protected override void OnModelCreating(ModelBuilder modelBuilder)
   {

@@ -10,5 +10,15 @@ public class JwtSettings
   /// <summary>Secret used to sign tokens. Keep it out of source control (user-secrets / env var).</summary>
   public string SigningKey { get; set; } = string.Empty;
 
-  public int ExpiryMinutes { get; set; } = 60;
+  /// <summary>Access-token lifetime. Keep it short; the refresh token renews it.</summary>
+  public int ExpiryMinutes { get; set; } = 15;
+
+  public int RefreshTokenDays { get; set; } = 7;
+
+  public string CookieName { get; set; } = "refresh_token";
+
+  /// <summary>Strict (same-site frontend), Lax, or None (cross-site; requires CookieSecure and extra CSRF checks).</summary>
+  public string CookieSameSite { get; set; } = "Strict";
+
+  public bool CookieSecure { get; set; } = true;
 }

@@ -50,11 +50,11 @@ public class ExpirySweeperWorker: BackgroundService
 
         var result = await sweeper.Sweep(DateTime.UtcNow, this.options.OrderGracePeriod, this.options.BatchSize, stoppingToken);
 
-        if (result.OrdersCancelled > 0 || result.OrdersDeleted > 0 || result.ReservationsReleased > 0)
+        if (result.OrdersCancelled > 0 || result.OrdersDeleted > 0 || result.ReservationsReleased > 0 || result.RefreshTokensDeleted > 0)
         {
           this.logger.LogInformation(
-            "Expiry sweep: cancelled {Cancelled} and deleted {Deleted} abandoned order(s), released {Reservations} expired reservation(s).",
-            result.OrdersCancelled, result.OrdersDeleted, result.ReservationsReleased);
+            "Expiry sweep: cancelled {Cancelled} and deleted {Deleted} abandoned order(s), released {Reservations} expired reservation(s), deleted {RefreshTokens} expired refresh token(s).",
+            result.OrdersCancelled, result.OrdersDeleted, result.ReservationsReleased, result.RefreshTokensDeleted);
         }
       }
       catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

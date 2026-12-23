@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using System.Buffers.Text;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -41,5 +43,18 @@ public class JwtTokenService : IJwtTokenService
     };
 
     return new TokenResult(this.handler.CreateToken(descriptor), expiresAt);
+  }
+
+  public RefreshTokenResult GenerateRefreshToken()
+  {
+    var raw = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(64));
+    var expiresAt = DateTime.UtcNow.AddDays(this.settings.RefreshTokenDays);
+    return new RefreshTokenResult(raw, this.HashRefreshToken(raw), expiresAt);
+  }
+
+  // The token is 512 random bits, so a fast unsalted hash is fine (nothing to brute-force).
+  public string HashRefreshToken(string rawToken)
+  {
+    return Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(rawToken)));
   }
 }

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SuperSaiyanEcom.Api.Extensions;
 using SuperSaiyanEcom.Application.Models;
+using SuperSaiyanEcom.Application.Options;
 using SuperSaiyanEcom.Application.Services;
 
 namespace SuperSaiyanEcom.Api.Controllers;
@@ -10,13 +11,18 @@ namespace SuperSaiyanEcom.Api.Controllers;
 [Route("api/auth")]
 public class AuthController : ControllerBase
 {
+  // The refresh cookie is only sent to these endpoints, not to the rest of the API.
+  private const string CookiePath = "/api/auth";
+
   private readonly IAuthService authService;
   private readonly IUserService userService;
+  private readonly JwtSettings jwt;
 
-  public AuthController(IAuthService authService, IUserService userService)
+  public AuthController(IAuthService authService, IUserService userService, JwtSettings jwt)
   {
     this.authService = authService;
     this.userService = userService;
+    this.jwt = jwt;
   }
 
   [HttpPost("register")]
@@ -24,19 +30,51 @@ public class AuthController : ControllerBase
   public async Task<ActionResult<AuthResponse>> Register([FromBody] RegisterRequest request, CancellationToken cancellationToken)
   {
     // A duplicate email throws ConflictException, which the global handler turns into a 409.
-    var response = await this.authService.Register(request, cancellationToken);
-    return StatusCode(StatusCodes.Status201Created, response);
+    var result = await this.authService.Register(request, cancellationToken);
+    this.SetRefreshCookie(result);
+    return StatusCode(StatusCodes.Status201Created, result.Response);
   }
 
   [HttpPost("login")]
   [AllowAnonymous]
   public async Task<ActionResult<AuthResponse>> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
   {
-    var response = await this.authService.Login(request, cancellationToken);
-    if (response is null)
+    var result = await this.authService.Login(request, cancellationToken);
+    if (result is null)
       return Unauthorized(new ProblemDetails { Title = "Login failed", Detail = "Invalid email or password.", Status = StatusCodes.Status401Unauthorized });
 
-    return Ok(response);
+    this.SetRefreshCookie(result);
+    return Ok(result.Response);
+  }
+
+  [HttpPost("refresh")]
+  [AllowAnonymous]
+  public async Task<ActionResult<AuthResponse>> Refresh(CancellationToken cancellationToken)
+  {
+    var raw = this.Request.Cookies[this.jwt.CookieName];
+    var result = string.IsNullOrEmpty(raw) ? null : await this.authService.Refresh(raw, cancellationToken);
+
+    if (result is null)
+    {
+      // One generic answer for every failure mode (missing, unknown, expired, revoked, reused).
+      this.ClearRefreshCookie();
+      return Unauthorized(new ProblemDetails { Title = "Refresh failed", Detail = "Please sign in again.", Status = StatusCodes.Status401Unauthorized });
+    }
+
+    this.SetRefreshCookie(result);
+    return Ok(result.Response);
+  }
+
+  [HttpPost("logout")]
+  [AllowAnonymous]
+  public async Task<IActionResult> Logout(CancellationToken cancellationToken)
+  {
+    var raw = this.Request.Cookies[this.jwt.CookieName];
+    if (!string.IsNullOrEmpty(raw))
+      await this.authService.Logout(raw, cancellationToken);
+
+    this.ClearRefreshCookie();
+    return NoContent();
   }
 
   [HttpGet("me")]
@@ -48,4 +86,26 @@ public class AuthController : ControllerBase
     var user = await this.userService.GetById(new object[] { id }, cancellationToken);
     return user is null ? Unauthorized() : Ok(user);
   }
+
+  private void SetRefreshCookie(AuthResult result)
+  {
+    var options = this.BuildCookieOptions();
+    options.Expires = new DateTimeOffset(DateTime.SpecifyKind(result.RefreshTokenExpiresAt, DateTimeKind.Utc));
+    this.Response.Cookies.Append(this.jwt.CookieName, result.RefreshToken, options);
+  }
+
+  private void ClearRefreshCookie()
+  {
+    // Path/Secure/SameSite must match how it was set, or the browser keeps the old cookie.
+    this.Response.Cookies.Delete(this.jwt.CookieName, this.BuildCookieOptions());
+  }
+
+  private CookieOptions BuildCookieOptions() => new()
+  {
+    HttpOnly = true,
+    Secure = this.jwt.CookieSecure,
+    SameSite = Enum.TryParse<SameSiteMode>(this.jwt.CookieSameSite, true, out var mode) ? mode : SameSiteMode.Strict,
+    Path = CookiePath,
+    IsEssential = true,
+  };
 }
