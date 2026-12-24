@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using NpgsqlTypes;
+using Pgvector;
 using SuperSaiyanEcom.Infrastructure;
 
 #nullable disable
@@ -17,7 +18,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223061133_AddPasswordResetTokens";
+    public override string LastMigrationId => "20261224083557_AddProductEmbedding";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +27,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+        NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "vector");
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
         modelBuilder.Entity("SuperSaiyanEcom.Domain.Entities.Cart", b =>
@@ -293,6 +295,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(1256)
                     .HasColumnType("character varying(1256)");
 
+                b.Property<Vector>("Embedding")
+                    .HasColumnType("vector(1536)");
+
                 b.Property<string[]>("ImageUrls")
                     .IsRequired()
                     .HasMaxLength(6)
@@ -323,9 +328,14 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                var index = b.HasIndex("SearchVector");
+                var index = b.HasIndex("Embedding");
 
-                NpgsqlIndexBuilderExtensions.HasMethod(index, "GIN");
+                NpgsqlIndexBuilderExtensions.HasMethod(index, "hnsw");
+                NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "vector_cosine_ops" });
+
+                var index0 = b.HasIndex("SearchVector");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index0, "GIN");
 
                 b.HasIndex("CategoryId", "IsActive");
 

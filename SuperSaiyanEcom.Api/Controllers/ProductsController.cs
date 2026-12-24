@@ -47,4 +47,18 @@ public class ProductsController : CrudController<ProductWriteDto, ProductReadDto
   {
     return Ok(await this.productService.GetCatalog(search, cursor, limit, cancellationToken));
   }
+
+  // Hybrid search: GET api/products/search?q=&limit=
+  // Full-text and semantic rankings merged with Reciprocal Rank Fusion. Returns the top `limit`
+  // products (max 50), best match first.
+  // No cursor: a fused ranking has no stable position to resume from, so refine the query instead.
+  [HttpGet("search")]
+  [EnableRateLimiting(RateLimitPolicies.Search)]
+  public async Task<ActionResult<List<ProductReadDto>>> Search(
+    [FromQuery] string q,
+    [FromQuery] int limit = 20,
+    CancellationToken cancellationToken = default)
+  {
+    return Ok(await this.productService.Search(q, limit, cancellationToken));
+  }
 }

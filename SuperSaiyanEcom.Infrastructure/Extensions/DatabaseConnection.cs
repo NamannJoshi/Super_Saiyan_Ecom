@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Pgvector.EntityFrameworkCore;
 
 namespace SuperSaiyanEcom.Infrastructure.Extensions;
 
@@ -20,7 +21,7 @@ public static class DatabaseConnection
         $"Set it with: dotnet user-secrets set \"ConnectionStrings:{connectionName}\" \"<connection string>\" " +
         $"(or the ConnectionStrings__{connectionName} environment variable).");
 
-    services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connString));
+    services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connString, npgsql => npgsql.UseVector()));
     return services;
   }
 }

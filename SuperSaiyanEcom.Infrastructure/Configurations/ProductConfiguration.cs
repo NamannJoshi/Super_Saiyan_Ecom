@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using NpgsqlTypes;
+using Pgvector;
+using SuperSaiyanEcom.Application.Options;
 using SuperSaiyanEcom.Domain.Entities;
 
 namespace SuperSaiyanEcom.Infrastructure.Configurations;
@@ -38,5 +40,13 @@ public class ProductConfiguration: IEntityTypeConfiguration<Product>
         "to_tsvector('english', coalesce(\"Title\", '') || ' ' || coalesce(\"Description\", ''))",
         stored: true);
     builder.HasIndex("SearchVector").HasMethod("GIN");
+
+    // Semantic search. Null until the background worker has embedded the product.
+    // Shadow property for the same reason as SearchVector. Cosine distance, HNSW for approximate NN.
+    builder.Property<Vector?>("Embedding")
+      .HasColumnType($"vector({EmbeddingSettings.Dimensions})");
+    builder.HasIndex("Embedding")
+      .HasMethod("hnsw")
+      .HasOperators("vector_cosine_ops");
   }
 }

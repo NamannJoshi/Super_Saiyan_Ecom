@@ -31,6 +31,8 @@ public class RateLimitSettings
   public RateLimitRule Refresh { get; set; } = new(30, 60);
   public RateLimitRule Catalog { get; set; } = new(60, 60);
   public RateLimitRule PublicRead { get; set; } = new(120, 60);
+  // Hybrid search: every call can cost an embedding-API request, so tighter than Catalog.
+  public RateLimitRule Search { get; set; } = new(30, 60);
 
   // Per user id: checkout, payment start, order cancel.
   public RateLimitRule Checkout { get; set; } = new(5, 60);

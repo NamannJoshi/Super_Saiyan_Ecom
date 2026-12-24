@@ -19,6 +19,7 @@ public static class RateLimitPolicies
   public const string Checkout = "checkout";
   public const string Catalog = "catalog";
   public const string PublicRead = "public-read";
+  public const string Search = "search";
 }
 
 public static class RateLimitExtensions
@@ -65,6 +66,7 @@ public static class RateLimitExtensions
       AddIpPolicy(options, RateLimitPolicies.Refresh, settings.Refresh);
       AddIpPolicy(options, RateLimitPolicies.Catalog, settings.Catalog);
       AddIpPolicy(options, RateLimitPolicies.PublicRead, settings.PublicRead);
+      AddIpPolicy(options, RateLimitPolicies.Search, settings.Search);
 
       // Expensive for us (inventory reservations, Stripe calls): per user.
       options.AddPolicy(RateLimitPolicies.Checkout, context =>

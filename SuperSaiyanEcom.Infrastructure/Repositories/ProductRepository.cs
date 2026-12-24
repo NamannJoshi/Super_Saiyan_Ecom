@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NpgsqlTypes;
+using Pgvector;
+using Pgvector.EntityFrameworkCore;
 using SuperSaiyanEcom.Application.Models;
 using SuperSaiyanEcom.Application.RepoInterfaces;
 using SuperSaiyanEcom.Domain.Entities;
@@ -45,6 +47,73 @@ public class ProductRepository : Repository<Product>, IProductRepository
     }
 
     return new CatalogPage(items, next);
+  }
+
+  public async Task<List<Guid>> SearchIdsByText(string search, int take, CancellationToken cancellationToken = default)
+  {
+    var query = EF.Functions.WebSearchToTsQuery("english", search);
+
+    return await this.dbSet
+      .Where(p => p.IsActive && EF.Property<NpgsqlTsVector>(p, "SearchVector").Matches(query))
+      .OrderByDescending(p => EF.Property<NpgsqlTsVector>(p, "SearchVector").Rank(query)).ThenBy(p => p.Id)
+      .Select(p => p.Id)
+      .Take(take)
+      .ToListAsync(cancellationToken);
+  }
+
+  public async Task<List<Guid>> SearchIdsBySimilarity(float[] queryEmbedding, double maxCosineDistance, int take, CancellationToken cancellationToken = default)
+  {
+    var vector = new Vector(queryEmbedding);
+
+    return await this.dbSet
+      .Where(p => p.IsActive
+        && EF.Property<Vector?>(p, "Embedding") != null
+        && EF.Property<Vector>(p, "Embedding").CosineDistance(vector) <= maxCosineDistance)
+      .OrderBy(p => EF.Property<Vector>(p, "Embedding").CosineDistance(vector)).ThenBy(p => p.Id)
+      .Select(p => p.Id)
+      .Take(take)
+      .ToListAsync(cancellationToken);
+  }
+
+  public async Task<List<Product>> GetActiveByIdsOrdered(IReadOnlyList<Guid> ids, CancellationToken cancellationToken = default)
+  {
+    if (ids.Count == 0) return new List<Product>();
+
+    var byId = (await this.dbSet.AsNoTracking()
+        .Include(p => p.Category)
+        .Where(p => p.IsActive && ids.Contains(p.Id))
+        .ToListAsync(cancellationToken))
+      .ToDictionary(p => p.Id);
+
+    return ids.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
+  }
+
+  public async Task<List<ProductEmbeddingSource>> GetWithoutEmbedding(int take, CancellationToken cancellationToken = default)
+  {
+    return await this.dbSet.AsNoTracking()
+      .Where(p => EF.Property<Vector?>(p, "Embedding") == null)
+      .OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
+      .Select(p => new ProductEmbeddingSource(p.Id, p.Title, p.Description))
+      .Take(take)
+      .ToListAsync(cancellationToken);
+  }
+
+  public async Task<int> SetEmbedding(ProductEmbeddingSource source, float[] embedding, CancellationToken cancellationToken = default)
+  {
+    var vector = new Vector(embedding);
+
+    // Title/Description in the filter: if an admin edited the product while we were embedding the old
+    // text, this matches nothing and the product is simply picked up again with its new text.
+    return await this.dbSet
+      .Where(p => p.Id == source.Id && p.Title == source.Title && p.Description == source.Description)
+      .ExecuteUpdateAsync(s => s.SetProperty(p => EF.Property<Vector?>(p, "Embedding"), vector), cancellationToken);
+  }
+
+  public async Task ClearEmbedding(Guid id, CancellationToken cancellationToken = default)
+  {
+    await this.dbSet
+      .Where(p => p.Id == id)
+      .ExecuteUpdateAsync(s => s.SetProperty(p => EF.Property<Vector?>(p, "Embedding"), (Vector?)null), cancellationToken);
   }
 
   private async Task<List<Key>> BrowseKeys(ProductCursor? cursor, int take, CancellationToken cancellationToken)

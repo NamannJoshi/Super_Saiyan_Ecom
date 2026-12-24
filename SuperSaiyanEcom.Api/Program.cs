@@ -13,6 +13,7 @@ var config = builder.Configuration;
 builder.Services.AddDatabase(config);
 builder.Services.AddRepositories();
 builder.Services.AddApplicationServices();
+builder.Services.AddEmbeddings(config);
 builder.Services.AddPaymentDeps();
 builder.Services.AddJwtAuthentication(config);
 builder.Services.AddEmailAndPasswordReset(config);
@@ -23,6 +24,7 @@ builder.Services.AddAppRateLimiting(config);
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1 * 1024 * 1024);
 builder.Services.Configure<ExpirySweeperOptions>(config.GetSection(ExpirySweeperOptions.SectionName));
 builder.Services.AddHostedService<ExpirySweeperWorker>();
+builder.Services.AddHostedService<ProductEmbeddingWorker>();
 builder.Services.AddAutoMapper(cfg => cfg.AddMaps(typeof(ProductProfile).Assembly));
 
 builder.Services.AddControllers();
