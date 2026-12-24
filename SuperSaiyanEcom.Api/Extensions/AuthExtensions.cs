@@ -10,10 +10,17 @@ namespace SuperSaiyanEcom.Api.Extensions;
 
 public static class AuthExtensions
 {
-  public static IServiceCollection AddEmailAndPasswordReset(this IServiceCollection services, IConfiguration config)
+  public static IServiceCollection AddEmailAndPasswordReset(this IServiceCollection services, IConfiguration config, IHostEnvironment env)
   {
     var email = config.GetSection(EmailSettings.SectionName).Get<EmailSettings>() ?? new EmailSettings();
     var reset = config.GetSection(PasswordResetSettings.SectionName).Get<PasswordResetSettings>() ?? new PasswordResetSettings();
+
+    // The reset email links here. The appsettings default is a localhost URL, which is only right in development.
+    if (!env.IsDevelopment()
+        && (!Uri.TryCreate(reset.FrontendResetUrl, UriKind.Absolute, out var resetUri) || resetUri.IsLoopback))
+      throw new InvalidOperationException(
+        "PasswordReset:FrontendResetUrl must be the public URL of your frontend's reset page, not localhost. " +
+        "Set the PasswordReset__FrontendResetUrl environment variable.");
 
     services.AddSingleton(email);
     services.AddSingleton(reset);

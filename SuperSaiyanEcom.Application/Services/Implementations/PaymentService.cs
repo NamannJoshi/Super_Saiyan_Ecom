@@ -63,7 +63,7 @@ public class PaymentService: IPaymentService
                 PriceData = new SessionLineItemPriceDataOptions
                 {
                     UnitAmount = (long)Math.Round(dto.TotalAmount * 100, MidpointRounding.AwayFromZero),
-                    Currency = "inr",
+                    Currency = this.stripeOptions.Currency,
                     ProductData = new SessionLineItemPriceDataProductDataOptions // <--- Note the updated shorter name
                     {
                         Name = "E-Commerce Order",
@@ -87,8 +87,8 @@ public class PaymentService: IPaymentService
                 { "PaymentId", dto.PaymentId.ToString() }
             },
         },
-        SuccessUrl = "http://localhost:5081/success?session_id={CHECKOUT_SESSION_ID}",
-        CancelUrl = "http://localhost:5081/cancel", 
+        SuccessUrl = this.stripeOptions.SuccessUrl,
+        CancelUrl = this.stripeOptions.CancelUrl,
     };
     var service = new SessionService();
     Session session = service.Create(options);

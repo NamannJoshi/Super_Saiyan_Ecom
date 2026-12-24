@@ -16,7 +16,7 @@ builder.Services.AddApplicationServices();
 builder.Services.AddEmbeddings(config);
 builder.Services.AddPaymentDeps();
 builder.Services.AddJwtAuthentication(config);
-builder.Services.AddEmailAndPasswordReset(config);
+builder.Services.AddEmailAndPasswordReset(config, builder.Environment);
 builder.Services.AddAppForwardedHeaders(config);
 builder.Services.AddAppRateLimiting(config);
 
