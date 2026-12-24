@@ -28,6 +28,7 @@ public class AuthController : ControllerBase
 
   [HttpPost("register")]
   [AllowAnonymous]
+  [EnableRateLimiting(RateLimitPolicies.Register)]
   public async Task<ActionResult<AuthResponse>> Register([FromBody] RegisterRequest request, CancellationToken cancellationToken)
   {
     // A duplicate email throws ConflictException, which the global handler turns into a 409.
@@ -38,6 +39,7 @@ public class AuthController : ControllerBase
 
   [HttpPost("login")]
   [AllowAnonymous]
+  [EnableRateLimiting(RateLimitPolicies.Login)]
   public async Task<ActionResult<AuthResponse>> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
   {
     var result = await this.authService.Login(request, cancellationToken);
@@ -50,6 +52,7 @@ public class AuthController : ControllerBase
 
   [HttpPost("refresh")]
   [AllowAnonymous]
+  [EnableRateLimiting(RateLimitPolicies.Refresh)]
   public async Task<ActionResult<AuthResponse>> Refresh(CancellationToken cancellationToken)
   {
     var raw = this.Request.Cookies[this.jwt.CookieName];
@@ -68,6 +71,7 @@ public class AuthController : ControllerBase
 
   [HttpPost("logout")]
   [AllowAnonymous]
+  [EnableRateLimiting(RateLimitPolicies.Refresh)]
   public async Task<IActionResult> Logout(CancellationToken cancellationToken)
   {
     var raw = this.Request.Cookies[this.jwt.CookieName];
@@ -80,7 +84,7 @@ public class AuthController : ControllerBase
 
   [HttpPost("forgot-password")]
   [AllowAnonymous]
-  [EnableRateLimiting(RateLimitPolicies.PasswordReset)]
+  [EnableRateLimiting(RateLimitPolicies.ForgotPassword)]
   public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request, CancellationToken cancellationToken)
   {
     // Always 204: the response must not reveal whether the email is registered.
@@ -90,7 +94,7 @@ public class AuthController : ControllerBase
 
   [HttpPost("reset-password")]
   [AllowAnonymous]
-  [EnableRateLimiting(RateLimitPolicies.PasswordReset)]
+  [EnableRateLimiting(RateLimitPolicies.ResetPassword)]
   public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request, CancellationToken cancellationToken)
   {
     var ok = await this.authService.ResetPassword(request, cancellationToken);

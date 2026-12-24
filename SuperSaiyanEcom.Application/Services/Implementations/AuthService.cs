@@ -24,6 +24,8 @@ public class AuthService : IAuthService
   private readonly IEmailSender emailSender;
   private readonly PasswordResetSettings resetSettings;
   private readonly ILogger<AuthService> logger;
+  private readonly ILoginAttemptTracker loginAttempts;
+  private readonly RateLimitSettings rateLimits;
 
   public AuthService(
     IUserRepository users,
@@ -34,8 +36,12 @@ public class AuthService : IAuthService
     IPasswordResetTokenRepository resetTokens,
     IEmailSender emailSender,
     PasswordResetSettings resetSettings,
-    ILogger<AuthService> logger)
+    ILogger<AuthService> logger,
+    ILoginAttemptTracker loginAttempts,
+    RateLimitSettings rateLimits)
   {
+    this.loginAttempts = loginAttempts;
+    this.rateLimits = rateLimits;
     this.users = users;
     this.refreshTokens = refreshTokens;
     this.unitOfWork = unitOfWork;
@@ -71,16 +77,28 @@ public class AuthService : IAuthService
 
   public async Task<AuthResult?> Login(LoginRequest request, CancellationToken cancellationToken = default)
   {
-    var user = await this.users.GetByEmail(NormalizeEmail(request.Email), cancellationToken);
+    var email = NormalizeEmail(request.Email);
+
+    // Checked before any hashing work, and for unknown emails too, so it reveals nothing.
+    if (this.loginAttempts.GetLockout(email) is { } lockout)
+      throw new TooManyRequestsException("Too many failed sign-in attempts. Please try again later.", lockout);
+
+    var user = await this.users.GetByEmail(email, cancellationToken);
 
     if (user is null)
     {
       BCrypt.Net.BCrypt.Verify(request.Password, DummyHash);
+      this.loginAttempts.RecordFailure(email);
       return null;
     }
 
     if (!BCrypt.Net.BCrypt.Verify(request.Password, user.HashedPassword))
+    {
+      this.loginAttempts.RecordFailure(email);
       return null;
+    }
+
+    this.loginAttempts.Reset(email);
 
     // Every login starts a new family (one per device/session).
     return await this.IssueTokens(user, Guid.NewGuid(), cancellationToken);
@@ -137,6 +155,10 @@ public class AuthService : IAuthService
   {
     var user = await this.users.GetByEmail(NormalizeEmail(request.Email), cancellationToken);
     if (user is null) return;
+
+    // One mail per cooldown: stops someone from flooding a victim's inbox. Stored in the DB.
+    var cooldownStart = DateTime.UtcNow.AddSeconds(-this.rateLimits.ForgotPasswordCooldownSeconds);
+    if (await this.resetTokens.ExistsCreatedAfter(user.Id, cooldownStart, cancellationToken)) return;
 
     var token = this.tokens.GenerateResetToken();
     var expiresAt = DateTime.UtcNow.AddMinutes(this.resetSettings.TokenMinutes);

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SuperSaiyanEcom.Api.Extensions;
 using SuperSaiyanEcom.Application.Models;
 using SuperSaiyanEcom.Application.Services;
@@ -19,6 +20,7 @@ public class PaymentController : ControllerBase
 
   [HttpPost("initialize-payment")]
   [Authorize]
+  [EnableRateLimiting(RateLimitPolicies.Checkout)]
   public async Task<ActionResult> InitPayment(PaymentRequestDto payload)
   {
     var url = await this.paymentService.RedirectToPaymentGateway(payload.OrderId, this.User.GetUserId());
@@ -28,6 +30,7 @@ public class PaymentController : ControllerBase
   // Called by Stripe, not a user: protected by the Stripe signature check, not a JWT.
   [HttpPost("webhook")]
   [AllowAnonymous]
+  [DisableRateLimiting]
   public async Task<ActionResult> ProcessPayment(CancellationToken cancellationToken)
   {
     var json = await new StreamReader(this.HttpContext.Request.Body).ReadToEndAsync(cancellationToken);

@@ -16,7 +16,11 @@ builder.Services.AddApplicationServices();
 builder.Services.AddPaymentDeps();
 builder.Services.AddJwtAuthentication(config);
 builder.Services.AddEmailAndPasswordReset(config);
-builder.Services.AddAppRateLimiting();
+builder.Services.AddAppForwardedHeaders(config);
+builder.Services.AddAppRateLimiting(config);
+
+// Small bodies only: every endpoint takes tiny JSON, including the unauthenticated Stripe webhook.
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1 * 1024 * 1024);
 builder.Services.Configure<ExpirySweeperOptions>(config.GetSection(ExpirySweeperOptions.SectionName));
 builder.Services.AddHostedService<ExpirySweeperWorker>();
 builder.Services.AddAutoMapper(cfg => cfg.AddMaps(typeof(ProductProfile).Assembly));
@@ -49,7 +53,11 @@ builder.Services.AddSwaggerGen(options =>
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
-app.UseExceptionHandler();   // must stay first so it wraps everything below
+// Must run before anything that reads the client IP (rate limiting, HTTPS redirection).
+if (app.Services.GetRequiredService<ForwardedHeadersSettings>().Enabled)
+    app.UseForwardedHeaders();
+
+app.UseExceptionHandler();   // wraps everything below
 app.UseStatusCodePages();    // bare 401/403/404 responses also come back as problem+json
 
 if (app.Environment.IsDevelopment())
@@ -59,8 +67,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseRateLimiter();
 app.UseAuthentication();
+app.UseRateLimiter();        // after authentication so limits can be keyed by user id
 app.UseAuthorization();
 app.MapControllers();
 app.Run();

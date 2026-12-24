@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SuperSaiyanEcom.Api.Extensions;
 using SuperSaiyanEcom.Application.Models;
 using SuperSaiyanEcom.Application.Services;
@@ -42,6 +43,7 @@ public class OrderController : ControllerBase
   }
 
   [HttpPost("checkout")]
+  [EnableRateLimiting(RateLimitPolicies.Checkout)]
   public async Task<IActionResult> Checkout([FromBody] CheckoutRequestDto? request)
   {
     await this.orderService.Checkout(this.User.GetUserId(), request?.ShippingAddressId);
@@ -50,6 +52,7 @@ public class OrderController : ControllerBase
 
   // Owner or admin.
   [HttpPost("{orderId:guid}/cancel")]
+  [EnableRateLimiting(RateLimitPolicies.Checkout)]
   public async Task<IActionResult> Cancel(Guid orderId)
   {
     await this.orderService.CancelOrder(orderId, this.User.GetUserId(), this.User.IsAdmin());

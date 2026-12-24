@@ -13,6 +13,11 @@ public class PasswordResetTokenRepository : Repository<PasswordResetToken>, IPas
     return this.dbSet.AsNoTracking().FirstOrDefaultAsync(t => t.TokenHash == tokenHash, cancellationToken);
   }
 
+  public Task<bool> ExistsCreatedAfter(Guid userId, DateTime since, CancellationToken cancellationToken = default)
+  {
+    return this.dbSet.AnyAsync(t => t.UserId == userId && t.CreatedAt >= since, cancellationToken);
+  }
+
   public async Task<bool> TryMarkUsed(Guid id, CancellationToken cancellationToken = default)
   {
     var now = DateTime.UtcNow;

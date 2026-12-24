@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using SuperSaiyanEcom.Api.Extensions;
 using Microsoft.EntityFrameworkCore;
 using SuperSaiyanEcom.Application.Services;
 
@@ -16,12 +18,14 @@ public abstract class CrudController<WriteDto, ReadDto> : ControllerBase
   }
 
   [HttpGet]
+  [EnableRateLimiting(RateLimitPolicies.PublicRead)]
   public virtual async Task<ActionResult<List<ReadDto>>> GetAll(CancellationToken cancellationToken)
   {
     return Ok(await this.service.GetAll().ToListAsync(cancellationToken));
   }
 
   [HttpGet("{id:guid}")]
+  [EnableRateLimiting(RateLimitPolicies.PublicRead)]
   public virtual async Task<ActionResult<ReadDto>> GetById(Guid id, CancellationToken cancellationToken)
   {
     var result = await this.service.GetById(new object[] { id }, cancellationToken);

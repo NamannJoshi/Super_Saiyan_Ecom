@@ -46,6 +46,9 @@ public class GlobalExceptionHandler : IExceptionHandler
 
     httpContext.Response.StatusCode = status;
 
+    if (exception is TooManyRequestsException tooMany)
+      httpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(tooMany.RetryAfter.TotalSeconds)).ToString();
+
     return await this.problemDetailsService.TryWriteAsync(new ProblemDetailsContext
     {
       HttpContext = httpContext,
@@ -67,6 +70,9 @@ public class GlobalExceptionHandler : IExceptionHandler
       // Domain state violations (inactive cart, insufficient stock) are conflicts with current state.
       case ConflictException or InvalidOperationException:
         return (StatusCodes.Status409Conflict, "Conflict", exception.Message);
+
+      case TooManyRequestsException:
+        return (StatusCodes.Status429TooManyRequests, "Too many requests", exception.Message);
 
       case ArgumentException:
         return (StatusCodes.Status400BadRequest, "Invalid request", exception.Message);

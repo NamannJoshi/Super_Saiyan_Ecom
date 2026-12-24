@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using SuperSaiyanEcom.Api.Extensions;
 using SuperSaiyanEcom.Application.Models;
 using SuperSaiyanEcom.Application.Services;
 using SuperSaiyanEcom.Domain.Enums;
@@ -36,6 +38,7 @@ public class ProductsController : CrudController<ProductWriteDto, ProductReadDto
   // Infinite-scroll catalogue: GET api/products?search=&cursor=&limit=
   // Pass the previous response's nextCursor back as `cursor` (with the same `search`).
   [HttpGet]
+  [EnableRateLimiting(RateLimitPolicies.Catalog)]
   public async Task<ActionResult<CursorResult<ProductReadDto>>> GetCatalog(
     [FromQuery] string? search,
     [FromQuery] string? cursor,
