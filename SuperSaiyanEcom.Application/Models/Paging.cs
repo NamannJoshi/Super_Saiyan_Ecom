@@ -36,10 +36,11 @@ public record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int
 // Cursor (keyset) paging for infinite scroll. NextCursor is null on the last page.
 public record CursorResult<T>(IReadOnlyList<T> Items, string? NextCursor);
 
-// Position of the last product on the previous page. Opaque to clients (base64url JSON).
-// Search mode orders by (Rank desc, Id); browse mode by (CreatedAt desc, Id desc).
-// Search is stored so a cursor can't be replayed against a different query.
-public sealed record ProductCursor(string? Search, float? Rank, long? CreatedAtTicks, Guid Id)
+// Where the next page starts. Opaque to clients (base64url JSON).
+// Browse mode (Search null): keyset on (CreatedAt desc, Id desc) -> CreatedAtTicks + Id of the last product.
+// Search mode: a fused ranking has no stable key to resume from, so it pages by Offset into the
+// ranking. Search is stored so a cursor can't be replayed against a different query.
+public sealed record ProductCursor(string? Search, int? Offset, long? CreatedAtTicks, Guid? Id)
 {
   public string Encode() => Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(this));
 

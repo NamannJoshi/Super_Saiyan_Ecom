@@ -4,9 +4,8 @@ namespace SuperSaiyanEcom.Application.Services;
 
 public interface IProductService : IService<ProductWriteDto, ProductReadDto>
 {
+  // No search: newest first. With search: hybrid full-text + semantic (Reciprocal Rank Fusion), best
+  // first, falling back to text-only if embeddings are unavailable. Both page with an opaque cursor;
+  // a cursor is only valid for the same search it was issued for (ArgumentException otherwise).
   Task<CursorResult<ProductReadDto>> GetCatalog(string? search, string? cursor, int limit, CancellationToken cancellationToken = default);
-
-  // Hybrid search: full-text and semantic (embedding) rankings merged with Reciprocal Rank Fusion.
-  // Returns at most `limit` active products, best first. Falls back to text-only if embeddings are unavailable.
-  Task<List<ProductReadDto>> Search(string query, int limit, CancellationToken cancellationToken = default);
 }

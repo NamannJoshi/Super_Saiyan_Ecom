@@ -36,6 +36,8 @@ public class ProductsController : CrudController<ProductWriteDto, ProductReadDto
     throw new NotSupportedException();
 
   // Infinite-scroll catalogue: GET api/products?search=&cursor=&limit=
+  // No `search`: newest first. With `search`: hybrid full-text + semantic search (Reciprocal Rank
+  // Fusion), best match first, reachable up to roughly the top 100-200 matches.
   // Pass the previous response's nextCursor back as `cursor` (with the same `search`).
   [HttpGet]
   [EnableRateLimiting(RateLimitPolicies.Catalog)]
@@ -46,19 +48,5 @@ public class ProductsController : CrudController<ProductWriteDto, ProductReadDto
     CancellationToken cancellationToken = default)
   {
     return Ok(await this.productService.GetCatalog(search, cursor, limit, cancellationToken));
-  }
-
-  // Hybrid search: GET api/products/search?q=&limit=
-  // Full-text and semantic rankings merged with Reciprocal Rank Fusion. Returns the top `limit`
-  // products (max 50), best match first.
-  // No cursor: a fused ranking has no stable position to resume from, so refine the query instead.
-  [HttpGet("search")]
-  [EnableRateLimiting(RateLimitPolicies.Search)]
-  public async Task<ActionResult<List<ProductReadDto>>> Search(
-    [FromQuery] string q,
-    [FromQuery] int limit = 20,
-    CancellationToken cancellationToken = default)
-  {
-    return Ok(await this.productService.Search(q, limit, cancellationToken));
   }
 }

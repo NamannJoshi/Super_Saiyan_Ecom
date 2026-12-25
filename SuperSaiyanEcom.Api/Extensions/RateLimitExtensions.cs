@@ -19,7 +19,6 @@ public static class RateLimitPolicies
   public const string Checkout = "checkout";
   public const string Catalog = "catalog";
   public const string PublicRead = "public-read";
-  public const string Search = "search";
 }
 
 public static class RateLimitExtensions
@@ -64,9 +63,14 @@ public static class RateLimitExtensions
       AddIpPolicy(options, RateLimitPolicies.ForgotPassword, settings.ForgotPassword);
       AddIpPolicy(options, RateLimitPolicies.ResetPassword, settings.ResetPassword);
       AddIpPolicy(options, RateLimitPolicies.Refresh, settings.Refresh);
-      AddIpPolicy(options, RateLimitPolicies.Catalog, settings.Catalog);
       AddIpPolicy(options, RateLimitPolicies.PublicRead, settings.PublicRead);
-      AddIpPolicy(options, RateLimitPolicies.Search, settings.Search);
+
+      // Browsing is cheap; a request with `search` can cost an embedding-API call, so it gets the
+      // tighter Search rule in its own bucket.
+      options.AddPolicy(RateLimitPolicies.Catalog, context =>
+        string.IsNullOrWhiteSpace(context.Request.Query["search"])
+          ? FixedWindow($"ip:{ClientKey(context)}", settings.Catalog)
+          : FixedWindow($"ip:{ClientKey(context)}:search", settings.Search));
 
       // Expensive for us (inventory reservations, Stripe calls): per user.
       options.AddPolicy(RateLimitPolicies.Checkout, context =>

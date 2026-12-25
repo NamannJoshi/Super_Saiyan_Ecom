@@ -23,8 +23,7 @@ public interface IProductRepository : IRepository<Product>
   Task<int> SetEmbedding(ProductEmbeddingSource source, float[] embedding, CancellationToken cancellationToken = default);
   Task ClearEmbedding(Guid id, CancellationToken cancellationToken = default);
 
-  // Active products only, with Category loaded. With `search`: full-text, best match first.
-  // Without: newest first. Keyset paging, so it is stable while rows are inserted.
-  // Throws ArgumentException if the cursor was issued for a different search.
-  Task<CatalogPage> GetCatalogPage(string? search, ProductCursor? cursor, int limit, CancellationToken cancellationToken = default);
+  // Browse: active products, newest first, Category loaded. Keyset paging, so it is stable while
+  // rows are inserted. Throws ArgumentException if the cursor is not a browse cursor.
+  Task<CatalogPage> GetCatalogPage(ProductCursor? cursor, int limit, CancellationToken cancellationToken = default);
 }

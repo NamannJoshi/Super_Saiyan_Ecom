@@ -10,8 +10,9 @@ namespace SuperSaiyanEcom.Application.Services.Implementations;
 public class ProductService : Service<ProductWriteDto, ProductReadDto, Product>, IProductService
 {
   private const int MaxSearchLength = 100;
-  // Each ranking contributes its top N candidates to the fusion.
-  private const int CandidatesPerSearch = 50;
+  // Each ranking contributes its top N candidates to the fusion. Fixed (not tied to the page) so every
+  // page sees the same fused list; it also caps how deep a search can be paged (at most 2N results).
+  private const int CandidatesPerSearch = 100;
 
   private readonly IProductRepository productRepository;
   private readonly IEmbeddingGenerator embeddings;
@@ -33,28 +34,36 @@ public class ProductService : Service<ProductWriteDto, ProductReadDto, Product>,
 
   public async Task<CursorResult<ProductReadDto>> GetCatalog(string? search, string? cursor, int limit, CancellationToken cancellationToken = default)
   {
+    search = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
     if (search is { Length: > MaxSearchLength })
       throw new ArgumentException($"search must be at most {MaxSearchLength} characters.");
 
     limit = Math.Clamp(limit, 1, PageRequest.MaxPageSize);
     var decoded = string.IsNullOrEmpty(cursor) ? null : ProductCursor.Decode(cursor);
 
-    var page = await this.productRepository.GetCatalogPage(search, decoded, limit, cancellationToken);
+    if (decoded is not null && decoded.Search != search)
+      throw new ArgumentException("Cursor does not match the search.");
+
+    return search is null
+      ? await this.Browse(decoded, limit, cancellationToken)
+      : await this.HybridSearch(search, decoded, limit, cancellationToken);
+  }
+
+  // No search: newest first, keyset paging.
+  private async Task<CursorResult<ProductReadDto>> Browse(ProductCursor? cursor, int limit, CancellationToken cancellationToken)
+  {
+    var page = await this.productRepository.GetCatalogPage(cursor, limit, cancellationToken);
 
     return new CursorResult<ProductReadDto>(
       this.mapper.Map<List<ProductReadDto>>(page.Items),
       page.Next?.Encode());
   }
 
-  public async Task<List<ProductReadDto>> Search(string query, int limit, CancellationToken cancellationToken = default)
+  // Full-text + semantic, fused with RRF. Every page re-runs the same fixed-size search, so the fused
+  // list is identical across pages and the cursor only needs the offset into it.
+  private async Task<CursorResult<ProductReadDto>> HybridSearch(string query, ProductCursor? cursor, int limit, CancellationToken cancellationToken)
   {
-    query = query?.Trim() ?? string.Empty;
-    if (query.Length == 0)
-      throw new ArgumentException("query is required.");
-    if (query.Length > MaxSearchLength)
-      throw new ArgumentException($"query must be at most {MaxSearchLength} characters.");
-
-    limit = Math.Clamp(limit, 1, PageRequest.MaxPageSize);
+    var offset = cursor is null ? 0 : cursor.Offset is int o and >= 0 ? o : throw new ArgumentException("Invalid cursor.");
 
     // The embedding call is network-bound, so start it first and run the text query while it is in flight.
     // (The two DB queries still run one after the other: they share one DbContext.)
@@ -68,11 +77,14 @@ public class ProductService : Service<ProductWriteDto, ProductReadDto, Product>,
       : await this.productRepository.SearchIdsBySimilarity(
           queryEmbedding, this.embeddingSettings.MaxCosineDistance, CandidatesPerSearch, cancellationToken);
 
-    var ids = ReciprocalRankFusion.Fuse(textIds, semanticIds).Take(limit).ToList();
+    var fused = ReciprocalRankFusion.Fuse(textIds, semanticIds);
+    var pageIds = fused.Skip(offset).Take(limit).ToList();
 
     // Comes back in the fused order; products deactivated since the queries ran are skipped.
-    var products = await this.productRepository.GetActiveByIdsOrdered(ids, cancellationToken);
-    return this.mapper.Map<List<ProductReadDto>>(products);
+    var products = await this.productRepository.GetActiveByIdsOrdered(pageIds, cancellationToken);
+
+    var next = offset + limit < fused.Count ? new ProductCursor(query, offset + limit, null, null).Encode() : null;
+    return new CursorResult<ProductReadDto>(this.mapper.Map<List<ProductReadDto>>(products), next);
   }
 
   // Changing the title/description makes the stored embedding stale: clear it and the background
