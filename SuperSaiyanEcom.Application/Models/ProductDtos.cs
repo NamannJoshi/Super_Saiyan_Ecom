@@ -24,6 +24,17 @@ public class ProductWriteDto
   public List<string> ImageUrls { get; set; } = new();
 }
 
+public class UploadSignatureDto
+{
+  public string CloudName { get; set; } = string.Empty;
+  public string ApiKey { get; set; } = string.Empty;
+  public long Timestamp { get; set; }
+  public string Folder { get; set; } = string.Empty;
+  public string AllowedFormats { get; set; } = string.Empty;
+  public int MaxBytes { get; set; }
+  public string Signature { get; set; } = string.Empty;
+}
+
 public class ProductReadDto
 {
   public Guid Id { get; set; }

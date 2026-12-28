@@ -17,6 +17,7 @@ public class ProductService : Service<ProductWriteDto, ProductReadDto, Product>,
   private readonly IProductRepository productRepository;
   private readonly IEmbeddingGenerator embeddings;
   private readonly EmbeddingSettings embeddingSettings;
+  private readonly CloudinarySettings cloudinary;
   private readonly ILogger<ProductService> logger;
 
   public ProductService(
@@ -24,12 +25,20 @@ public class ProductService : Service<ProductWriteDto, ProductReadDto, Product>,
     IMapper mapper,
     IEmbeddingGenerator embeddings,
     EmbeddingSettings embeddingSettings,
+    CloudinarySettings cloudinary,
     ILogger<ProductService> logger) : base(repository, mapper)
   {
     this.productRepository = repository;
     this.embeddings = embeddings;
     this.embeddingSettings = embeddingSettings;
+    this.cloudinary = cloudinary;
     this.logger = logger;
+  }
+
+  public override Task Create(ProductWriteDto payload, CancellationToken cancellationToken = default)
+  {
+    CloudinaryUploads.ValidateImageUrls(payload.ImageUrls, Array.Empty<string>(), this.cloudinary);
+    return base.Create(payload, cancellationToken);
   }
 
   public async Task<CursorResult<ProductReadDto>> GetCatalog(string? search, string? cursor, int limit, CancellationToken cancellationToken = default)
@@ -102,6 +111,9 @@ public class ProductService : Service<ProductWriteDto, ProductReadDto, Product>,
   {
     var existing = await this.repository.GetById(ids, cancellationToken);
     var (oldTitle, oldDescription) = (existing?.Title, existing?.Description);
+
+    // Images already on the product are kept as they are; only new ones must come from our Cloudinary.
+    CloudinaryUploads.ValidateImageUrls(payload.ImageUrls, existing?.ImageUrls.ToList() ?? new List<string>(), this.cloudinary);
 
     await base.Update(payload, ids, cancellationToken);
 

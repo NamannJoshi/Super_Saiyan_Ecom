@@ -13,6 +13,7 @@ var config = builder.Configuration;
 // Add services to the container.
 builder.Services.AddDatabase(config);
 builder.Services.AddRepositories();
+builder.Services.AddCloudinary(config);
 builder.Services.AddApplicationServices();
 builder.Services.AddEmbeddings(config);
 builder.Services.AddPaymentDeps();
