@@ -3,6 +3,7 @@ using SuperSaiyanEcom.Application.Exceptions;
 using SuperSaiyanEcom.Application.Models;
 using SuperSaiyanEcom.Application.RepoInterfaces;
 using SuperSaiyanEcom.Domain.Entities;
+using SuperSaiyanEcom.Domain.Enums;
 
 namespace SuperSaiyanEcom.Application.Services.Implementations;
 
@@ -19,10 +20,30 @@ public class CartService : ICartService
     this.mapper = mapper;
   }
 
-  public async Task<CartDto> GetActiveCartByUserId(Guid userId, CancellationToken cancellationToken)
+  public async Task<CartDto> GetActiveCartByUserId(Guid userId, PageRequest paging, CancellationToken cancellationToken)
   {
-    var cart = await this.GetCart(userId, cancellationToken);
-    return this.mapper.Map<CartDto>(cart);
+    var cart = await this.carts.GetActiveByUserId(userId, cancellationToken);
+
+    // No cart yet (one is created on the first add): an empty cart, not an error.
+    if (cart is null)
+      return new CartDto { UserId = userId, Status = CartStatus.Active, CartItems = new([], paging.Page, paging.PageSize, 0) };
+
+    // The whole cart is loaded anyway (SubTotal spans every line), so page it in memory.
+    var lines = cart.CartItems
+      .OrderBy(ci => ci.CreatedAt).ThenBy(ci => ci.ProductId)
+      .Skip((paging.Page - 1) * paging.PageSize)
+      .Take(paging.PageSize)
+      .Select(this.mapper.Map<CartItemDto>)
+      .ToList();
+
+    return new CartDto
+    {
+      UserId = cart.UserId,
+      Status = cart.Status,
+      ShippingAddressId = cart.ShippingAddressId,
+      CartItems = new(lines, paging.Page, paging.PageSize, cart.CartItems.Count),
+      SubTotal = cart.SubTotal,
+    };
   }
 
   public async Task AddItem(Guid userId, CartWriteDto payload, CancellationToken cancellationToken = default)

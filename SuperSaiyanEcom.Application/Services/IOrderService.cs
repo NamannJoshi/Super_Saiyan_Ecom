@@ -17,5 +17,6 @@ public interface IOrderService
   Task DeleteOrder(Guid orderId);
   // Needs a shipping address: the given id, else the one chosen on the cart. It must belong to the
   // caller (NotFoundException otherwise) and is copied onto the order as a snapshot.
-  Task Checkout(Guid userId, Guid? shippingAddressId);
+  // Returns the new Pending order, whose id the client passes to payment initialisation.
+  Task<OrderDto> Checkout(Guid userId, Guid? shippingAddressId);
 }

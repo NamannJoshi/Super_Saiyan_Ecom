@@ -26,4 +26,7 @@ public interface IProductRepository : IRepository<Product>
   // Browse: active products, newest first, Category loaded. Keyset paging, so it is stable while
   // rows are inserted. Throws ArgumentException if the cursor is not a browse cursor.
   Task<CatalogPage> GetCatalogPage(ProductCursor? cursor, int limit, CancellationToken cancellationToken = default);
+
+  // Same ordering and cursor as GetCatalogPage, but inactive products are included (admin listing).
+  Task<CatalogPage> GetManagePage(ProductCursor? cursor, int limit, CancellationToken cancellationToken = default);
 }

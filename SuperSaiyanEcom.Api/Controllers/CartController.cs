@@ -18,10 +18,11 @@ public class CartController : ControllerBase
     this.cartService = cartService;
   }
 
+  // GET api/cart?page=&pageSize=
   [HttpGet]
-  public async Task<ActionResult<CartDto>> Get(CancellationToken cancellationToken)
+  public async Task<ActionResult<CartDto>> Get([FromQuery] PageRequest paging, CancellationToken cancellationToken)
   {
-    return Ok(await this.cartService.GetActiveCartByUserId(this.User.GetUserId(), cancellationToken));
+    return Ok(await this.cartService.GetActiveCartByUserId(this.User.GetUserId(), paging, cancellationToken));
   }
 
   [HttpPost("items")]

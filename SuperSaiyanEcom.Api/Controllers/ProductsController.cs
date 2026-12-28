@@ -49,4 +49,15 @@ public class ProductsController : CrudController<ProductWriteDto, ProductReadDto
   {
     return Ok(await this.productService.GetCatalog(search, cursor, limit, cancellationToken));
   }
+
+  // Admin listing, inactive products included: GET api/products/manage?cursor=&limit=
+  [HttpGet("manage")]
+  [Authorize(Roles = nameof(UserRole.Admin))]
+  public async Task<ActionResult<CursorResult<ProductReadDto>>> GetManageList(
+    [FromQuery] string? cursor,
+    [FromQuery] int limit = 20,
+    CancellationToken cancellationToken = default)
+  {
+    return Ok(await this.productService.GetManageList(cursor, limit, cancellationToken));
+  }
 }

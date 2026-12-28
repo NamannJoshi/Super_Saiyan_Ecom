@@ -229,11 +229,10 @@ public class AuthService : IAuthService
     var access = this.tokens.GenerateToken(user);
     var response = new AuthResponse
     {
-      Token = access.Token,
       ExpiresAt = access.ExpiresAt,
       User = this.mapper.Map<UserReadDto>(user),
     };
-    return new AuthResult(response, refresh.Token, refresh.ExpiresAt);
+    return new AuthResult(response, access.Token, refresh.Token, refresh.ExpiresAt);
   }
 
   private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();

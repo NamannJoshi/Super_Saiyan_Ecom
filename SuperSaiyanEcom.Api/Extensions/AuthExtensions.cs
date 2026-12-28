@@ -59,6 +59,21 @@ public static class AuthExtensions
           NameClaimType = "name",
           RoleClaimType = "role",
         };
+
+        // The browser app sends the access token as an HttpOnly cookie; an explicit Authorization
+        // header (Swagger, scripts) still wins when present.
+        options.Events = new JwtBearerEvents
+        {
+          OnMessageReceived = context =>
+          {
+            if (string.IsNullOrEmpty(context.Request.Headers.Authorization)
+                && context.Request.Cookies.TryGetValue(settings.AccessCookieName, out var cookie)
+                && !string.IsNullOrEmpty(cookie))
+              context.Token = cookie;
+
+            return Task.CompletedTask;
+          },
+        };
       });
 
     services.AddAuthorization();

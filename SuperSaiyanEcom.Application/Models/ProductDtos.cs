@@ -10,6 +10,9 @@ public class ProductWriteDto
   [StringLength(1256)]
   public string? Description { get; set; }
 
+  [Range(typeof(decimal), "0", "79228162514264337593543950335")]
+  public decimal Price { get; set; }
+
   public bool IsActive { get; set; }
 
   [Range(0, int.MaxValue)]
@@ -26,6 +29,7 @@ public class ProductReadDto
   public Guid Id { get; set; }
   public string Title { get; set; } = string.Empty;
   public string? Description { get; set; }
+  public decimal Price { get; set; }
   public bool IsActive { get; set; }
   public int QuantityInStock { get; set; }
   public Guid CategoryId { get; set; }

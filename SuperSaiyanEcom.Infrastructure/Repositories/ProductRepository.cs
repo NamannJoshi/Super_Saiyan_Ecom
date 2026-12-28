@@ -14,16 +14,22 @@ public class ProductRepository : Repository<Product>, IProductRepository
 
   private sealed record Key(Guid Id, DateTime CreatedAt);
 
-  public async Task<CatalogPage> GetCatalogPage(ProductCursor? cursor, int limit, CancellationToken cancellationToken = default)
+  public Task<CatalogPage> GetCatalogPage(ProductCursor? cursor, int limit, CancellationToken cancellationToken = default) =>
+    this.GetBrowsePage(cursor, limit, activeOnly: true, cancellationToken);
+
+  public Task<CatalogPage> GetManagePage(ProductCursor? cursor, int limit, CancellationToken cancellationToken = default) =>
+    this.GetBrowsePage(cursor, limit, activeOnly: false, cancellationToken);
+
+  private async Task<CatalogPage> GetBrowsePage(ProductCursor? cursor, int limit, bool activeOnly, CancellationToken cancellationToken)
   {
     // Step 1: just the ordered keys (cheap, index-friendly). One extra row tells us if there is a next page.
-    var keys = await this.BrowseKeys(cursor, limit + 1, cancellationToken);
+    var keys = await this.BrowseKeys(cursor, limit + 1, activeOnly, cancellationToken);
 
     var hasNext = keys.Count > limit;
     var pageKeys = keys.Take(limit).ToList();
 
     // Step 2: load the products for that page and restore key order.
-    var items = await this.GetActiveByIdsOrdered(pageKeys.Select(k => k.Id).ToList(), cancellationToken);
+    var items = await this.GetByIdsOrdered(pageKeys.Select(k => k.Id).ToList(), activeOnly, cancellationToken);
 
     ProductCursor? next = null;
     if (hasNext)
@@ -61,13 +67,16 @@ public class ProductRepository : Repository<Product>, IProductRepository
       .ToListAsync(cancellationToken);
   }
 
-  public async Task<List<Product>> GetActiveByIdsOrdered(IReadOnlyList<Guid> ids, CancellationToken cancellationToken = default)
+  public Task<List<Product>> GetActiveByIdsOrdered(IReadOnlyList<Guid> ids, CancellationToken cancellationToken = default) =>
+    this.GetByIdsOrdered(ids, activeOnly: true, cancellationToken);
+
+  private async Task<List<Product>> GetByIdsOrdered(IReadOnlyList<Guid> ids, bool activeOnly, CancellationToken cancellationToken)
   {
     if (ids.Count == 0) return new List<Product>();
 
     var byId = (await this.dbSet.AsNoTracking()
         .Include(p => p.Category)
-        .Where(p => p.IsActive && ids.Contains(p.Id))
+        .Where(p => (!activeOnly || p.IsActive) && ids.Contains(p.Id))
         .ToListAsync(cancellationToken))
       .ToDictionary(p => p.Id);
 
@@ -102,9 +111,9 @@ public class ProductRepository : Repository<Product>, IProductRepository
       .ExecuteUpdateAsync(s => s.SetProperty(p => EF.Property<Vector?>(p, "Embedding"), (Vector?)null), cancellationToken);
   }
 
-  private async Task<List<Key>> BrowseKeys(ProductCursor? cursor, int take, CancellationToken cancellationToken)
+  private async Task<List<Key>> BrowseKeys(ProductCursor? cursor, int take, bool activeOnly, CancellationToken cancellationToken)
   {
-    var query = this.dbSet.Where(p => p.IsActive);
+    var query = activeOnly ? this.dbSet.Where(p => p.IsActive) : this.dbSet.AsQueryable();
 
     if (cursor is not null)
     {

@@ -47,15 +47,16 @@ public class ResetPasswordRequest
   public string ConfirmNewPassword { get; set; } = string.Empty;
 }
 
+// Both tokens travel only in HttpOnly cookies. ExpiresAt is when the access token lapses, so the
+// client can refresh shortly before it.
 public class AuthResponse
 {
-  public string Token { get; set; } = string.Empty;
   public DateTime ExpiresAt { get; set; }
   public UserReadDto User { get; set; } = new();
 }
 
 /// <summary>
-/// What the auth service hands the controller: the JSON body plus the raw refresh token,
-/// which the controller puts in an HttpOnly cookie. It is never serialized into the body.
+/// What the auth service hands the controller: the JSON body plus the raw access and refresh tokens,
+/// which the controller puts in HttpOnly cookies. Neither is ever serialized into the body.
 /// </summary>
-public record AuthResult(AuthResponse Response, string RefreshToken, DateTime RefreshTokenExpiresAt);
+public record AuthResult(AuthResponse Response, string AccessToken, string RefreshToken, DateTime RefreshTokenExpiresAt);

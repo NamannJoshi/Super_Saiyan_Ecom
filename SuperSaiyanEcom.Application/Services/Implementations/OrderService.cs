@@ -132,8 +132,10 @@ public class OrderService: IOrderService
     });
   }
 
-  public async Task Checkout(Guid userId, Guid? shippingAddressId)
+  public async Task<OrderDto> Checkout(Guid userId, Guid? shippingAddressId)
   {
+    Order? created = null;
+
     await this.unitOfWork.ExecuteInTransaction(async () =>
     {
       var activeCart = await this.cartRepository.GetActiveByUserId(userId)
@@ -175,6 +177,9 @@ public class OrderService: IOrderService
       await this.reservationRepository.AddRange(reservations);
 
       await this.orderRepository.SaveChangesAsync();
+      created = order;
     });
+
+    return this.mapper.Map<OrderDto>(created!);
   }
 }

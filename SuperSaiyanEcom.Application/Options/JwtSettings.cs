@@ -17,6 +17,9 @@ public class JwtSettings
 
   public string CookieName { get; set; } = "refresh_token";
 
+  /// <summary>HttpOnly cookie carrying the access token (Path=/api). JwtBearer reads it when no Authorization header is sent.</summary>
+  public string AccessCookieName { get; set; } = "access_token";
+
   /// <summary>Strict (same-site frontend), Lax, or None (cross-site; requires CookieSecure and extra CSRF checks).</summary>
   public string CookieSameSite { get; set; } = "Strict";
 

@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 using SuperSaiyanEcom.Api.Extensions;
 using SuperSaiyanEcom.Application.Models;
 using SuperSaiyanEcom.Application.Services;
@@ -9,7 +11,25 @@ namespace SuperSaiyanEcom.Api.Controllers;
 // Reads are public. Writing needs a login, and a review can only be changed by its author or an admin.
 public class ReviewsController : CrudController<ReviewWriteDto, ReviewReadDto>
 {
-  public ReviewsController(IReviewService service) : base(service) { }
+  private readonly IReviewService reviewService;
+
+  public ReviewsController(IReviewService service) : base(service)
+  {
+    this.reviewService = service;
+  }
+
+  // Replaced by GetReviews, which can filter by product.
+  [NonAction]
+  public override Task<ActionResult<List<ReviewReadDto>>> GetAll(CancellationToken cancellationToken) =>
+    throw new NotSupportedException();
+
+  // GET api/reviews?productId= : newest first.
+  [HttpGet]
+  [EnableRateLimiting(RateLimitPolicies.PublicRead)]
+  public async Task<ActionResult<List<ReviewReadDto>>> GetReviews([FromQuery] Guid? productId, CancellationToken cancellationToken)
+  {
+    return Ok(await this.reviewService.GetForProduct(productId).ToListAsync(cancellationToken));
+  }
 
   [Authorize]
   public override Task<IActionResult> Create([FromBody] ReviewWriteDto payload, CancellationToken cancellationToken)

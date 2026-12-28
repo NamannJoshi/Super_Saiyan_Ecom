@@ -44,10 +44,10 @@ public class OrderController : ControllerBase
 
   [HttpPost("checkout")]
   [EnableRateLimiting(RateLimitPolicies.Checkout)]
-  public async Task<IActionResult> Checkout([FromBody] CheckoutRequestDto? request)
+  public async Task<ActionResult<OrderDto>> Checkout([FromBody] CheckoutRequestDto? request)
   {
-    await this.orderService.Checkout(this.User.GetUserId(), request?.ShippingAddressId);
-    return NoContent();
+    var order = await this.orderService.Checkout(this.User.GetUserId(), request?.ShippingAddressId);
+    return StatusCode(StatusCodes.Status201Created, order);
   }
 
   // Owner or admin.

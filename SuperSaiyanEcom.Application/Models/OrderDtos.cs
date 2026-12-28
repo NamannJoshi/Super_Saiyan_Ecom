@@ -8,6 +8,8 @@ public class OrderDto
   public string OrderNumber { get; set; }
   public OrderStatus Status { get; set; }
   public decimal TotalPrice { get; set; }
+  public DateTime CreatedAt { get; set; }
+  // A Pending order must be paid before this, or its stock reservation lapses.
   public DateTime ExpiresAt { get; set; }
   // Null only for orders placed before addresses were captured.
   public ShippingInfoDto? ShipTo { get; set; }

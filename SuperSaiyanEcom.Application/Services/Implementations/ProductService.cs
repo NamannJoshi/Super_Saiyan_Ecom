@@ -49,6 +49,15 @@ public class ProductService : Service<ProductWriteDto, ProductReadDto, Product>,
       : await this.HybridSearch(search, decoded, limit, cancellationToken);
   }
 
+  public async Task<CursorResult<ProductReadDto>> GetManageList(string? cursor, int limit, CancellationToken cancellationToken = default)
+  {
+    limit = Math.Clamp(limit, 1, PageRequest.MaxPageSize);
+    var decoded = string.IsNullOrEmpty(cursor) ? null : ProductCursor.Decode(cursor);
+
+    var page = await this.productRepository.GetManagePage(decoded, limit, cancellationToken);
+    return new CursorResult<ProductReadDto>(this.mapper.Map<List<ProductReadDto>>(page.Items), page.Next?.Encode());
+  }
+
   // No search: newest first, keyset paging.
   private async Task<CursorResult<ProductReadDto>> Browse(ProductCursor? cursor, int limit, CancellationToken cancellationToken)
   {

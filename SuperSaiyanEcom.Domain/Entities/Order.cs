@@ -8,6 +8,7 @@ public class Order: AuditableEntity
   public Order(Guid userId, IReadOnlyCollection<CartItem> cartItems, ShippingAddress shippingAddress)
   {
     this.UserId = userId;
+    this.OrderNumber = NewOrderNumber();
     this.ShipTo = ShippingInfo.From(shippingAddress);
     this.Status = OrderStatus.Pending;
     this.ExpiresAt = DateTime.UtcNow.AddMinutes(30);
@@ -46,6 +47,11 @@ public class Order: AuditableEntity
     this.Payments.Add(payment);
     return payment;
   }
+
+  // Human-facing reference, e.g. ORD-20261228-9F3A61C2. The date keeps it readable; 32 random bits
+  // keep collisions negligible (the unique index is the backstop).
+  private static string NewOrderNumber() =>
+    $"ORD-{DateTime.UtcNow:yyyyMMdd}-{Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(4))}";
 
   private void ValidateQuantity(int quantity)
   {

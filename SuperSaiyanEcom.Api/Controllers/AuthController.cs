@@ -13,7 +13,9 @@ namespace SuperSaiyanEcom.Api.Controllers;
 public class AuthController : ControllerBase
 {
   // The refresh cookie is only sent to these endpoints, not to the rest of the API.
-  private const string CookiePath = "/api/auth";
+  private const string RefreshCookiePath = "/api/auth";
+  // The access cookie is sent to every API call (JwtBearer reads it), but never to the SPA's own pages.
+  private const string AccessCookiePath = "/api";
 
   private readonly IAuthService authService;
   private readonly IUserService userService;
@@ -33,7 +35,7 @@ public class AuthController : ControllerBase
   {
     // A duplicate email throws ConflictException, which the global handler turns into a 409.
     var result = await this.authService.Register(request, cancellationToken);
-    this.SetRefreshCookie(result);
+    this.SetAuthCookies(result);
     return StatusCode(StatusCodes.Status201Created, result.Response);
   }
 
@@ -46,7 +48,7 @@ public class AuthController : ControllerBase
     if (result is null)
       return Unauthorized(new ProblemDetails { Title = "Login failed", Detail = "Invalid email or password.", Status = StatusCodes.Status401Unauthorized });
 
-    this.SetRefreshCookie(result);
+    this.SetAuthCookies(result);
     return Ok(result.Response);
   }
 
@@ -61,11 +63,11 @@ public class AuthController : ControllerBase
     if (result is null)
     {
       // One generic answer for every failure mode (missing, unknown, expired, revoked, reused).
-      this.ClearRefreshCookie();
+      this.ClearAuthCookies();
       return Unauthorized(new ProblemDetails { Title = "Refresh failed", Detail = "Please sign in again.", Status = StatusCodes.Status401Unauthorized });
     }
 
-    this.SetRefreshCookie(result);
+    this.SetAuthCookies(result);
     return Ok(result.Response);
   }
 
@@ -78,7 +80,7 @@ public class AuthController : ControllerBase
     if (!string.IsNullOrEmpty(raw))
       await this.authService.Logout(raw, cancellationToken);
 
-    this.ClearRefreshCookie();
+    this.ClearAuthCookies();
     return NoContent();
   }
 
@@ -101,8 +103,8 @@ public class AuthController : ControllerBase
     if (!ok)
       return BadRequest(new ProblemDetails { Title = "Reset failed", Detail = "This reset link is invalid or has expired.", Status = StatusCodes.Status400BadRequest });
 
-    // Any refresh cookie on this browser was just revoked server-side.
-    this.ClearRefreshCookie();
+    // Any session on this browser was just revoked server-side.
+    this.ClearAuthCookies();
     return NoContent();
   }
 
@@ -116,25 +118,30 @@ public class AuthController : ControllerBase
     return user is null ? Unauthorized() : Ok(user);
   }
 
-  private void SetRefreshCookie(AuthResult result)
+  private void SetAuthCookies(AuthResult result)
   {
-    var options = this.BuildCookieOptions();
-    options.Expires = new DateTimeOffset(DateTime.SpecifyKind(result.RefreshTokenExpiresAt, DateTimeKind.Utc));
-    this.Response.Cookies.Append(this.jwt.CookieName, result.RefreshToken, options);
+    var access = this.BuildCookieOptions(AccessCookiePath);
+    access.Expires = new DateTimeOffset(DateTime.SpecifyKind(result.Response.ExpiresAt, DateTimeKind.Utc));
+    this.Response.Cookies.Append(this.jwt.AccessCookieName, result.AccessToken, access);
+
+    var refresh = this.BuildCookieOptions(RefreshCookiePath);
+    refresh.Expires = new DateTimeOffset(DateTime.SpecifyKind(result.RefreshTokenExpiresAt, DateTimeKind.Utc));
+    this.Response.Cookies.Append(this.jwt.CookieName, result.RefreshToken, refresh);
   }
 
-  private void ClearRefreshCookie()
+  private void ClearAuthCookies()
   {
-    // Path/Secure/SameSite must match how it was set, or the browser keeps the old cookie.
-    this.Response.Cookies.Delete(this.jwt.CookieName, this.BuildCookieOptions());
+    // Path/Secure/SameSite must match how they were set, or the browser keeps the old cookies.
+    this.Response.Cookies.Delete(this.jwt.AccessCookieName, this.BuildCookieOptions(AccessCookiePath));
+    this.Response.Cookies.Delete(this.jwt.CookieName, this.BuildCookieOptions(RefreshCookiePath));
   }
 
-  private CookieOptions BuildCookieOptions() => new()
+  private CookieOptions BuildCookieOptions(string path) => new()
   {
     HttpOnly = true,
     Secure = this.jwt.CookieSecure,
     SameSite = Enum.TryParse<SameSiteMode>(this.jwt.CookieSameSite, true, out var mode) ? mode : SameSiteMode.Strict,
-    Path = CookiePath,
+    Path = path,
     IsEssential = true,
   };
 }

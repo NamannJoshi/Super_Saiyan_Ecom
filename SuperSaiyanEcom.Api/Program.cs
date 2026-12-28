@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.OpenApi;
 using SuperSaiyanEcom.Api.BackgroundServices;
 using SuperSaiyanEcom.Api.ExceptionHandling;
@@ -19,6 +20,7 @@ builder.Services.AddJwtAuthentication(config);
 builder.Services.AddEmailAndPasswordReset(config, builder.Environment);
 builder.Services.AddAppForwardedHeaders(config);
 builder.Services.AddAppRateLimiting(config);
+builder.Services.AddSpaHosting();
 
 // Small bodies only: every endpoint takes tiny JSON, including the unauthenticated Stripe webhook.
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1 * 1024 * 1024);
@@ -27,7 +29,9 @@ builder.Services.AddHostedService<ExpirySweeperWorker>();
 builder.Services.AddHostedService<ProductEmbeddingWorker>();
 builder.Services.AddAutoMapper(cfg => cfg.AddMaps(typeof(ProductProfile).Assembly));
 
-builder.Services.AddControllers();
+// Enums go over the wire by name ("Admin", "Pending"), not by number.
+builder.Services.AddControllers()
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddProblemDetails(options =>
 {
@@ -44,7 +48,8 @@ builder.Services.AddSwaggerGen(options =>
         Type = SecuritySchemeType.Http,
         Scheme = "bearer",
         BearerFormat = "JWT",
-        Description = "Paste the token returned by /api/auth/login (no 'Bearer ' prefix).",
+        Description = "Usually not needed: calling /api/auth/login here sets the access_token cookie, which every later call sends. " +
+                      "Paste a JWT (no 'Bearer ' prefix) only to act as a different user than the cookie's.",
     });
     options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
     {
@@ -65,12 +70,17 @@ app.UseStatusCodePages();    // bare 401/403/404 responses also come back as pro
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+    // "Try it out" must pass the CSRF header check like the SPA does.
+    app.UseSwaggerUI(options => options.UseRequestInterceptor(
+        $"(req) => {{ req.headers['{CsrfExtensions.HeaderName}'] = '{CsrfExtensions.HeaderValue}'; return req; }}"));
 }
 
 app.UseHttpsRedirection();
+app.UseSpaStaticFiles();     // the Angular build in wwwroot (production image); before auth and rate limits
 app.UseAuthentication();
+app.UseCsrfHeaderCheck();
 app.UseRateLimiter();        // after authentication so limits can be keyed by user id
 app.UseAuthorization();
 app.MapControllers();
+app.MapSpaFallback();
 app.Run();
