@@ -1,0 +1,8 @@
+{
+  "/api": {
+    "target": "https://super-saiyan-ecom.onrender.com",
+    "secure": true,
+    "changeOrigin": true,
+    "logLevel": "warn"
+  }
+}

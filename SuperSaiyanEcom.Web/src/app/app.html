@@ -1,0 +1,46 @@
+<div class="flex min-h-full flex-col">
+  <mat-toolbar class="sticky top-0 z-10 !bg-[var(--mat-sys-surface-container)] shadow-sm">
+    <div class="mx-auto flex w-full max-w-7xl items-center gap-2 px-2">
+      <a routerLink="/" class="flex items-center gap-2 no-underline">
+        <mat-icon class="text-[var(--mat-sys-primary)]">bolt</mat-icon>
+        <span class="text-lg font-semibold tracking-tight">Super Saiyan Store</span>
+      </a>
+
+      <span class="flex-1"></span>
+
+      <a *appHasRole="'Admin'" mat-button routerLink="/admin">
+        <mat-icon>admin_panel_settings</mat-icon>
+        <span class="hidden sm:inline">Admin</span>
+      </a>
+
+      @if (auth.isAuthenticated()) {
+        <a mat-icon-button routerLink="/cart" aria-label="Cart">
+          <mat-icon [matBadge]="cart.itemCount() || null" matBadgeSize="small" aria-hidden="false">shopping_cart</mat-icon>
+        </a>
+
+        <button mat-button [matMenuTriggerFor]="accountMenu">
+          <mat-icon>account_circle</mat-icon>
+          <span class="hidden max-w-40 truncate sm:inline">{{ auth.user()?.username }}</span>
+        </button>
+        <mat-menu #accountMenu="matMenu" xPosition="before">
+          <a mat-menu-item routerLink="/orders"><mat-icon>receipt_long</mat-icon>My orders</a>
+          <a mat-menu-item routerLink="/account/profile"><mat-icon>person</mat-icon>Profile</a>
+          <a mat-menu-item routerLink="/account/addresses"><mat-icon>home</mat-icon>Addresses</a>
+          <mat-divider />
+          <button mat-menu-item (click)="logout()"><mat-icon>logout</mat-icon>Sign out</button>
+        </mat-menu>
+      } @else if (auth.status() === 'anonymous') {
+        <a mat-button routerLink="/login">Sign in</a>
+        <a mat-flat-button routerLink="/register" class="hidden sm:inline-flex">Create account</a>
+      }
+    </div>
+  </mat-toolbar>
+
+  <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
+    <router-outlet />
+  </main>
+
+  <footer class="border-t border-black/10 py-6 text-center text-sm opacity-60">
+    © {{ year }} Super Saiyan Store
+  </footer>
+</div>

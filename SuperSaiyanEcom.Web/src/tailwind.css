@@ -1,0 +1,5 @@
+/* Tailwind lives in its own plain-CSS entry: Sass would try to resolve `@import "tailwindcss"` itself.
+   Everything here sits in cascade layers, so Angular Material's (unlayered) styles win any conflict. */
+@import "tailwindcss";
+
+@source "./app";
