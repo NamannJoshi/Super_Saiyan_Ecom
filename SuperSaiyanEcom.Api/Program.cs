@@ -11,6 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 
 // Add services to the container.
+builder.Services.AddCaching(config);
 builder.Services.AddDatabase(config);
 builder.Services.AddRepositories();
 builder.Services.AddCloudinary(config);

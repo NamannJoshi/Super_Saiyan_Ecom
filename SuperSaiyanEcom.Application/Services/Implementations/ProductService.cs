@@ -1,5 +1,6 @@
 using AutoMapper;
 using Microsoft.Extensions.Logging;
+using SuperSaiyanEcom.Application.Caching;
 using SuperSaiyanEcom.Application.Models;
 using SuperSaiyanEcom.Application.Options;
 using SuperSaiyanEcom.Application.RepoInterfaces;
@@ -14,7 +15,20 @@ public class ProductService : Service<ProductWriteDto, ProductReadDto, Product>,
   // page sees the same fused list; it also caps how deep a search can be paged (at most 2N results).
   private const int CandidatesPerSearch = 100;
 
+  // Product and landing-page entries are evicted on every change (CacheEvictionInterceptor); these TTLs
+  // only bound how long an old value survives if an eviction is missed.
+  private static readonly TimeSpan ProductTtl = TimeSpan.FromMinutes(5);
+  private static readonly TimeSpan LandingPageTtl = TimeSpan.FromMinutes(2);
+
+  // Recommendations change slowly and are never evicted, so this is how old they can get.
+  private static readonly TimeSpan RelatedTtl = TimeSpan.FromMinutes(10);
+  // Only the default page's list size is cached, so callers can't create a key per limit.
+  private const int CachedRelatedLimit = 10;
+
+  private sealed record RelatedIds(List<Guid> Similar, List<Guid> BoughtTogether);
+
   private readonly IProductRepository productRepository;
+  private readonly ReadCache cache;
   private readonly IEmbeddingGenerator embeddings;
   private readonly EmbeddingSettings embeddingSettings;
   private readonly CloudinarySettings cloudinary;
@@ -23,12 +37,14 @@ public class ProductService : Service<ProductWriteDto, ProductReadDto, Product>,
   public ProductService(
     IProductRepository repository,
     IMapper mapper,
+    ReadCache cache,
     IEmbeddingGenerator embeddings,
     EmbeddingSettings embeddingSettings,
     CloudinarySettings cloudinary,
     ILogger<ProductService> logger) : base(repository, mapper)
   {
     this.productRepository = repository;
+    this.cache = cache;
     this.embeddings = embeddings;
     this.embeddingSettings = embeddingSettings;
     this.cloudinary = cloudinary;
@@ -40,6 +56,22 @@ public class ProductService : Service<ProductWriteDto, ProductReadDto, Product>,
     CloudinaryUploads.ValidateImageUrls(payload.ImageUrls, Array.Empty<string>(), this.cloudinary);
     return base.Create(payload, cancellationToken);
   }
+
+  // Public product data: active products only, cached.
+  public override Task<ProductReadDto?> GetById(object[] ids, CancellationToken cancellationToken = default)
+  {
+    var id = (Guid)ids[0];
+
+    return this.cache.Get<IProductRepository, ProductReadDto?>(
+      CacheKeys.Product(id),
+      ProductTtl,
+      async (products, token) =>
+        this.mapper.Map<ProductReadDto?>((await products.GetActiveByIdsOrdered([id], token)).SingleOrDefault()),
+      cancellationToken);
+  }
+
+  public async Task<ProductReadDto?> GetForManage(Guid id, CancellationToken cancellationToken = default) =>
+    this.mapper.Map<ProductReadDto?>(await this.productRepository.GetWithCategory(id, cancellationToken));
 
   public async Task<CursorResult<ProductReadDto>> GetCatalog(string? search, string? cursor, int limit, CancellationToken cancellationToken = default)
   {
@@ -53,26 +85,38 @@ public class ProductService : Service<ProductWriteDto, ProductReadDto, Product>,
     if (decoded is not null && decoded.Search != search)
       throw new ArgumentException("Cursor does not match the search.");
 
-    return search is null
-      ? await this.Browse(decoded, limit, cancellationToken)
-      : await this.HybridSearch(search, decoded, limit, cancellationToken);
+    if (search is not null)
+      return await this.HybridSearch(search, decoded, limit, cancellationToken);
+
+    if (decoded is null && limit == CacheKeys.LandingPageSize)
+      return await this.cache.Get<IProductRepository, CursorResult<ProductReadDto>>(
+        CacheKeys.LandingPage,
+        LandingPageTtl,
+        (products, token) => this.Browse(products, null, limit, token),
+        cancellationToken);
+
+    return await this.Browse(this.productRepository, decoded, limit, cancellationToken);
   }
 
   public async Task<ProductDetailDto?> GetDetail(Guid id, int limit, CancellationToken cancellationToken = default)
   {
-    var product = await this.repository.GetById(new object[] { id }, cancellationToken);
+    var product = await this.GetById(new object[] { id }, cancellationToken);
     if (product is null) return null;
 
     limit = Math.Clamp(limit, 1, PageRequest.MaxPageSize);
 
-    // Uses the stored embedding, so viewing a product never calls the embedding API.
-    var similarIds = await this.productRepository.GetSimilarIds(
-      product, this.embeddingSettings.MaxSimilarProductDistance, this.embeddingSettings.SameCategoryBoost, limit, cancellationToken);
-    var boughtTogetherIds = await this.productRepository.GetFrequentlyBoughtTogetherIds(id, limit, cancellationToken);
+    // Finding the recommendations is the expensive part, so only their ids are cached.
+    var (similarIds, boughtTogetherIds) = limit == CachedRelatedLimit
+      ? await this.cache.Get<IProductRepository, RelatedIds>(
+          CacheKeys.RelatedProducts(id), RelatedTtl, (products, token) => this.FindRelated(products, id, limit, token), cancellationToken)
+      : await this.FindRelated(this.productRepository, id, limit, cancellationToken);
 
-    // The lists can overlap, so load every product once and split afterwards.
+    // Their data is read live: caching it here would leave other products' old prices and stock on this
+    // page. The lists can overlap, so load every product once and split afterwards. Products that sold
+    // out since the ids were cached are dropped.
     var recommended = (await this.productRepository.GetActiveByIdsOrdered(
         similarIds.Union(boughtTogetherIds).ToList(), cancellationToken))
+      .Where(p => p.QuantityInStock > 0)
       .ToDictionary(p => p.Id, p => this.mapper.Map<ProductReadDto>(p));
 
     var detail = this.mapper.Map<ProductDetailDto>(product);
@@ -81,6 +125,19 @@ public class ProductService : Service<ProductWriteDto, ProductReadDto, Product>,
     return detail;
 
     List<ProductReadDto> Pick(List<Guid> ids) => ids.Where(recommended.ContainsKey).Select(i => recommended[i]).ToList();
+  }
+
+  private async Task<RelatedIds> FindRelated(IProductRepository products, Guid id, int limit, CancellationToken cancellationToken)
+  {
+    var product = await products.GetWithCategory(id, cancellationToken);
+    if (product is null) return new RelatedIds([], []);
+
+    // Uses the stored embedding, so viewing a product never calls the embedding API.
+    var similar = await products.GetSimilarIds(
+      product, this.embeddingSettings.MaxSimilarProductDistance, this.embeddingSettings.SameCategoryBoost, limit, cancellationToken);
+    var boughtTogether = await products.GetFrequentlyBoughtTogetherIds(id, limit, cancellationToken);
+
+    return new RelatedIds(similar, boughtTogether);
   }
 
   public async Task<CursorResult<ProductReadDto>> GetManageList(string? cursor, int limit, CancellationToken cancellationToken = default)
@@ -93,9 +150,9 @@ public class ProductService : Service<ProductWriteDto, ProductReadDto, Product>,
   }
 
   // No search: newest first, keyset paging.
-  private async Task<CursorResult<ProductReadDto>> Browse(ProductCursor? cursor, int limit, CancellationToken cancellationToken)
+  private async Task<CursorResult<ProductReadDto>> Browse(IProductRepository products, ProductCursor? cursor, int limit, CancellationToken cancellationToken)
   {
-    var page = await this.productRepository.GetCatalogPage(cursor, limit, cancellationToken);
+    var page = await products.GetCatalogPage(cursor, limit, cancellationToken);
 
     return new CursorResult<ProductReadDto>(
       this.mapper.Map<List<ProductReadDto>>(page.Items),

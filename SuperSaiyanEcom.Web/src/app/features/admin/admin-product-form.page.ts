@@ -303,7 +303,7 @@ export class AdminProductFormPage {
 
   private load(id: string): void {
     this.loading.set(true);
-    this.products.get(id).subscribe({
+    this.products.getForManage(id).subscribe({
       next: (p) => {
         this.form.setValue({
           title: p.title,

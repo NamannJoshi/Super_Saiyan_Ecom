@@ -78,4 +78,13 @@ public class ProductsController : CrudController<ProductWriteDto, ProductReadDto
   {
     return Ok(await this.productService.GetManageList(cursor, limit, cancellationToken));
   }
+
+  // Admin edit form, inactive products included. Never cached: the form saves back what it loaded.
+  [HttpGet("manage/{id:guid}")]
+  [Authorize(Roles = nameof(UserRole.Admin))]
+  public async Task<ActionResult<ProductReadDto>> GetForManage(Guid id, CancellationToken cancellationToken)
+  {
+    var product = await this.productService.GetForManage(id, cancellationToken);
+    return product is null ? NotFound() : Ok(product);
+  }
 }

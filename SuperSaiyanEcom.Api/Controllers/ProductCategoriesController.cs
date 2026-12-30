@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using SuperSaiyanEcom.Application.Caching;
 using SuperSaiyanEcom.Application.Models;
 using SuperSaiyanEcom.Application.Services;
 using SuperSaiyanEcom.Domain.Enums;
@@ -11,7 +13,24 @@ public class ProductCategoriesController : CrudController<ProductCategoryWriteDt
 {
   private const string AdminRole = nameof(UserRole.Admin);
 
-  public ProductCategoriesController(IProductCategoryService service) : base(service) { }
+  private static readonly TimeSpan ListTtl = TimeSpan.FromHours(1);
+
+  private readonly ReadCache cache;
+
+  public ProductCategoriesController(IProductCategoryService service, ReadCache cache) : base(service)
+  {
+    this.cache = cache;
+  }
+
+  // Cached; evicted by CacheEvictionInterceptor when a category changes.
+  public override async Task<ActionResult<List<ProductCategoryReadDto>>> GetAll(CancellationToken cancellationToken)
+  {
+    return Ok(await this.cache.Get<IProductCategoryService, List<ProductCategoryReadDto>>(
+      CacheKeys.Categories,
+      ListTtl,
+      (categories, token) => categories.GetAll().ToListAsync(token),
+      cancellationToken));
+  }
 
   [Authorize(Roles = AdminRole)]
   public override Task<IActionResult> Create([FromBody] ProductCategoryWriteDto payload, CancellationToken cancellationToken) =>

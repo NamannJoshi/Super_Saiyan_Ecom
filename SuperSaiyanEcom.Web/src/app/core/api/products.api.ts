@@ -29,6 +29,11 @@ export class ProductsApi {
     return this.http.get<ProductDetailDto>(`${this.base}/${id}`, { context: silent() });
   }
 
+  /** Admin edit form: inactive included, never cached. The caller renders not-found itself. */
+  getForManage(id: string): Observable<ProductReadDto> {
+    return this.http.get<ProductReadDto>(`${this.base}/manage/${id}`, { context: silent() });
+  }
+
   create(payload: ProductWriteDto): Observable<void> {
     return this.http.post<void>(this.base, payload);
   }

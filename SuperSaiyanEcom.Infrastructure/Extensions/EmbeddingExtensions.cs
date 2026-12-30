@@ -13,7 +13,7 @@ public static class EmbeddingExtensions
     var settings = config.GetSection(EmbeddingSettings.SectionName).Get<EmbeddingSettings>() ?? new EmbeddingSettings();
     services.AddSingleton(settings);
 
-    services.AddHttpClient<IEmbeddingGenerator, GeminiEmbeddingGenerator>(client =>
+    services.AddHttpClient<GeminiEmbeddingGenerator>(client =>
     {
       // Trailing slash so the relative "models/..." path is appended rather than replacing the last segment.
       client.BaseAddress = new Uri(settings.BaseUrl.TrimEnd('/') + "/");
@@ -23,6 +23,7 @@ public static class EmbeddingExtensions
         client.DefaultRequestHeaders.Add("x-goog-api-key", settings.ApiKey);
     });
 
+    services.AddTransient<IEmbeddingGenerator, CachedEmbeddingGenerator>();
     return services;
   }
 }

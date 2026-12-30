@@ -140,6 +140,9 @@ public class ProductRepository : Repository<Product>, IProductRepository
   public Task<List<Product>> GetActiveByIdsOrdered(IReadOnlyList<Guid> ids, CancellationToken cancellationToken = default) =>
     this.GetByIdsOrdered(ids, activeOnly: true, cancellationToken);
 
+  public async Task<Product?> GetWithCategory(Guid id, CancellationToken cancellationToken = default) =>
+    (await this.GetByIdsOrdered([id], activeOnly: false, cancellationToken)).SingleOrDefault();
+
   private async Task<List<Product>> GetByIdsOrdered(IReadOnlyList<Guid> ids, bool activeOnly, CancellationToken cancellationToken)
   {
     if (ids.Count == 0) return new List<Product>();

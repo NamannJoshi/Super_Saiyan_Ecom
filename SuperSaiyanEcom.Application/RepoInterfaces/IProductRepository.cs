@@ -26,6 +26,9 @@ public interface IProductRepository : IRepository<Product>
   // Active products with Category loaded, returned in the order of `ids`. Missing ids are skipped.
   Task<List<Product>> GetActiveByIdsOrdered(IReadOnlyList<Guid> ids, CancellationToken cancellationToken = default);
 
+  // Active or not, Category loaded, untracked. Null if it does not exist.
+  Task<Product?> GetWithCategory(Guid id, CancellationToken cancellationToken = default);
+
   // Embedding maintenance.
   Task<List<ProductEmbeddingSource>> GetWithoutEmbedding(int take, CancellationToken cancellationToken = default);
   // Stores the vector only if the product's text is still what it was embedded from. Returns rows stored.
