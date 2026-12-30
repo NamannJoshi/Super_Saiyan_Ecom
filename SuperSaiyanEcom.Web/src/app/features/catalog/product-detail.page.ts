@@ -1,4 +1,4 @@
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -9,21 +9,22 @@ import { catchError, map, of, startWith, switchMap } from 'rxjs';
 import { ProductsApi } from '../../core/api/products.api';
 import { AuthStore } from '../../core/auth/auth.store';
 import { CartStore } from '../../core/cart/cart.store';
-import { ProductReadDto } from '../../core/models/dtos';
+import { ProductDetailDto, ProductReadDto } from '../../core/models/dtos';
 import { NotificationService } from '../../core/notify/notification.service';
+import { ProductCard } from '../../shared/product-card';
 import { ProductImage } from '../../shared/product-image';
 import { EmptyState, Spinner } from '../../shared/states';
 import { ProductReviews } from './product-reviews';
 
 type ProductState =
   | { kind: 'loading' }
-  | { kind: 'loaded'; product: ProductReadDto }
+  | { kind: 'loaded'; product: ProductDetailDto }
   | { kind: 'not-found' }
   | { kind: 'error' };
 
 @Component({
   selector: 'app-product-detail-page',
-  imports: [CurrencyPipe, MatButtonModule, MatIconModule, RouterLink, ProductImage, ProductReviews, Spinner, EmptyState],
+  imports: [CurrencyPipe, MatButtonModule, MatIconModule, RouterLink, NgTemplateOutlet, ProductCard, ProductImage, ProductReviews, Spinner, EmptyState],
   template: `
     @switch (state().kind) {
       @case ('loading') {
@@ -116,9 +117,31 @@ type ProductState =
           </div>
         </div>
 
+        <ng-container
+          [ngTemplateOutlet]="productRow"
+          [ngTemplateOutletContext]="{ title: 'Frequently bought together', products: p.frequentlyBoughtTogether }"
+        />
+        <ng-container
+          [ngTemplateOutlet]="productRow"
+          [ngTemplateOutletContext]="{ title: 'Similar products', products: p.similarProducts }"
+        />
+
         <app-product-reviews [productId]="p.id" class="mt-12 block" />
       }
     }
+
+    <ng-template #productRow let-title="title" let-products="products">
+      @if (products.length > 0) {
+        <section class="mt-12">
+          <h2 class="mb-4 text-xl font-semibold">{{ title }}</h2>
+          <div class="flex gap-4 overflow-x-auto pb-2">
+            @for (item of products; track item.id) {
+              <app-product-card [product]="item" class="w-48 shrink-0" />
+            }
+          </div>
+        </section>
+      }
+    </ng-template>
   `,
 })
 export class ProductDetailPage {

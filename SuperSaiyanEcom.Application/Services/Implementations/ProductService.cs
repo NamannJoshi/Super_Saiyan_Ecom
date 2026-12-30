@@ -58,6 +58,31 @@ public class ProductService : Service<ProductWriteDto, ProductReadDto, Product>,
       : await this.HybridSearch(search, decoded, limit, cancellationToken);
   }
 
+  public async Task<ProductDetailDto?> GetDetail(Guid id, int limit, CancellationToken cancellationToken = default)
+  {
+    var product = await this.repository.GetById(new object[] { id }, cancellationToken);
+    if (product is null) return null;
+
+    limit = Math.Clamp(limit, 1, PageRequest.MaxPageSize);
+
+    // Uses the stored embedding, so viewing a product never calls the embedding API.
+    var similarIds = await this.productRepository.GetSimilarIds(
+      product, this.embeddingSettings.MaxSimilarProductDistance, this.embeddingSettings.SameCategoryBoost, limit, cancellationToken);
+    var boughtTogetherIds = await this.productRepository.GetFrequentlyBoughtTogetherIds(id, limit, cancellationToken);
+
+    // The lists can overlap, so load every product once and split afterwards.
+    var recommended = (await this.productRepository.GetActiveByIdsOrdered(
+        similarIds.Union(boughtTogetherIds).ToList(), cancellationToken))
+      .ToDictionary(p => p.Id, p => this.mapper.Map<ProductReadDto>(p));
+
+    var detail = this.mapper.Map<ProductDetailDto>(product);
+    detail.SimilarProducts = Pick(similarIds);
+    detail.FrequentlyBoughtTogether = Pick(boughtTogetherIds);
+    return detail;
+
+    List<ProductReadDto> Pick(List<Guid> ids) => ids.Where(recommended.ContainsKey).Select(i => recommended[i]).ToList();
+  }
+
   public async Task<CursorResult<ProductReadDto>> GetManageList(string? cursor, int limit, CancellationToken cancellationToken = default)
   {
     limit = Math.Clamp(limit, 1, PageRequest.MaxPageSize);

@@ -21,6 +21,14 @@ public class EmbeddingSettings
   // otherwise nearest-neighbour search would always return something, however unrelated.
   public double MaxCosineDistance { get; set; } = 0.65;
 
+  // Cutoff for a product's "similar products". Stricter than search: two product texts sit closer
+  // together than a short query and a product text. A starting estimate; tune it on the real catalogue.
+  public double MaxSimilarProductDistance { get; set; } = 0.35;
+
+  // Subtracted from the distance of products in the same category when ranking similar products, so
+  // they win close calls without shutting out clearly better matches elsewhere. 0 turns it off.
+  public double SameCategoryBoost { get; set; } = 0.05;
+
   // Background worker that embeds new/changed products.
   public TimeSpan BackfillInterval { get; set; } = TimeSpan.FromSeconds(30);
   public int BackfillBatchSize { get; set; } = 32;

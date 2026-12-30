@@ -35,6 +35,24 @@ public class ProductsController : CrudController<ProductWriteDto, ProductReadDto
   public override Task<ActionResult<List<ProductReadDto>>> GetAll(CancellationToken cancellationToken) =>
     throw new NotSupportedException();
 
+  // Replaced by GetDetail below, which adds recommendations.
+  [NonAction]
+  public override Task<ActionResult<ProductReadDto>> GetById(Guid id, CancellationToken cancellationToken) =>
+    throw new NotSupportedException();
+
+  // Single product with similarProducts and frequentlyBoughtTogether: GET api/products/{id}?limit=
+  // `limit` applies to each list separately.
+  [HttpGet("{id:guid}")]
+  [EnableRateLimiting(RateLimitPolicies.PublicRead)]
+  public async Task<ActionResult<ProductDetailDto>> GetDetail(
+    Guid id,
+    [FromQuery] int limit = 10,
+    CancellationToken cancellationToken = default)
+  {
+    var result = await this.productService.GetDetail(id, limit, cancellationToken);
+    return result is null ? NotFound() : Ok(result);
+  }
+
   // Infinite-scroll catalogue: GET api/products?search=&cursor=&limit=
   // No `search`: newest first. With `search`: hybrid full-text + semantic search (Reciprocal Rank
   // Fusion), best match first, reachable up to roughly the top 100-200 matches.

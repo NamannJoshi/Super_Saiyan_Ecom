@@ -15,5 +15,10 @@ public class ProductProfile : Profile
 
     CreateMap<Product, ProductReadDto>()
       .ForMember(d => d.CategoryName, o => o.MapFrom(s => s.Category.Name));
+
+    CreateMap<Product, ProductDetailDto>()
+      .IncludeBase<Product, ProductReadDto>()
+      .ForMember(d => d.SimilarProducts, o => o.Ignore())
+      .ForMember(d => d.FrequentlyBoughtTogether, o => o.Ignore());
   }
 }

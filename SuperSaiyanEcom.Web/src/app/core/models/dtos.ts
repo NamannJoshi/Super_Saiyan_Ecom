@@ -84,6 +84,12 @@ export interface ProductReadDto {
   updatedAt: string | null;
 }
 
+/** GET /api/products/:id: the product plus recommendations, best match first. */
+export interface ProductDetailDto extends ProductReadDto {
+  similarProducts: ProductReadDto[];
+  frequentlyBoughtTogether: ProductReadDto[];
+}
+
 export interface ProductWriteDto {
   title: string;
   description: string | null;

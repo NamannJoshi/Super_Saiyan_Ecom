@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { silent } from '../http/http-context';
-import { CursorResult, ProductReadDto, ProductWriteDto } from '../models/dtos';
+import { CursorResult, ProductDetailDto, ProductReadDto, ProductWriteDto } from '../models/dtos';
 
 @Injectable({ providedIn: 'root' })
 export class ProductsApi {
@@ -24,9 +24,9 @@ export class ProductsApi {
     return this.http.get<CursorResult<ProductReadDto>>(`${this.base}/manage`, { params });
   }
 
-  /** The caller renders not-found itself. */
-  get(id: string): Observable<ProductReadDto> {
-    return this.http.get<ProductReadDto>(`${this.base}/${id}`, { context: silent() });
+  /** Includes up to 10 similar and 10 frequently-bought-together products. The caller renders not-found itself. */
+  get(id: string): Observable<ProductDetailDto> {
+    return this.http.get<ProductDetailDto>(`${this.base}/${id}`, { context: silent() });
   }
 
   create(payload: ProductWriteDto): Observable<void> {

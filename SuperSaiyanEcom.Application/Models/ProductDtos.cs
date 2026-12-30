@@ -49,3 +49,12 @@ public class ProductReadDto
   public DateTime CreatedAt { get; set; }
   public DateTime? UpdatedAt { get; set; }
 }
+
+// Single-product view: the product plus recommendations. Both lists hold active, in-stock products only, best first.
+public class ProductDetailDto : ProductReadDto
+{
+  // Closest by embedding, favouring the same category; topped up with the category's newest products.
+  public List<ProductReadDto> SimilarProducts { get; set; } = new();
+  // Most often in the same paid order.
+  public List<ProductReadDto> FrequentlyBoughtTogether { get; set; } = new();
+}
