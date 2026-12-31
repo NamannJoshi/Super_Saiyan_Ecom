@@ -47,11 +47,10 @@ public class ProductRepository : Repository<Product>, IProductRepository
 
   public async Task<List<Guid>> SearchIdsByText(string search, int take, CancellationToken cancellationToken = default)
   {
-    var query = EF.Functions.WebSearchToTsQuery("english", search);
-
+    // WebSearchToTsQuery only exists as SQL: it must stay inside the lambdas, not in a local variable.
     return await this.dbSet
-      .Where(p => p.IsActive && EF.Property<NpgsqlTsVector>(p, "SearchVector").Matches(query))
-      .OrderByDescending(p => EF.Property<NpgsqlTsVector>(p, "SearchVector").Rank(query)).ThenBy(p => p.Id)
+      .Where(p => p.IsActive && EF.Property<NpgsqlTsVector>(p, "SearchVector").Matches(EF.Functions.WebSearchToTsQuery("english", search)))
+      .OrderByDescending(p => EF.Property<NpgsqlTsVector>(p, "SearchVector").Rank(EF.Functions.WebSearchToTsQuery("english", search))).ThenBy(p => p.Id)
       .Select(p => p.Id)
       .Take(take)
       .ToListAsync(cancellationToken);
