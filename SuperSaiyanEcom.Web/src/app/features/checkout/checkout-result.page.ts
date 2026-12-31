@@ -1,30 +1,51 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { RouterLink } from '@angular/router';
-import { CartStore } from '../../core/cart/cart.store';
-import { EmptyState } from '../../shared/states';
+import { Router, RouterLink } from '@angular/router';
+import { PaymentsApi } from '../../core/api/payments.api';
+import { EmptyState, Spinner } from '../../shared/states';
 
-/** Stripe's success_url. The order is confirmed by Stripe's webhook, which may land a moment later. */
+/**
+ * Stripe's success_url. Exchanges ?session_id= for the order and moves on to its tracker. Opening
+ * this URL proves nothing about payment, so nothing here says "paid": only the webhook decides.
+ */
 @Component({
   selector: 'app-checkout-success-page',
-  imports: [EmptyState, MatButtonModule, RouterLink],
+  imports: [EmptyState, MatButtonModule, RouterLink, Spinner],
   template: `
-    <app-empty-state
-      icon="check_circle"
-      title="Thank you! Payment received."
-      message="We're confirming your order now — it moves to Processing within a few moments."
-    >
-      <div class="flex gap-2">
+    @if (failed()) {
+      <app-empty-state
+        icon="receipt_long"
+        title="We couldn't open your order"
+        message="If you completed the payment, your order will show up as Processing in My orders shortly."
+      >
         <a mat-flat-button routerLink="/orders">View my orders</a>
-        <a mat-button routerLink="/">Continue shopping</a>
-      </div>
-    </app-empty-state>
+      </app-empty-state>
+    } @else {
+      <app-spinner />
+    }
   `,
 })
-export class CheckoutSuccessPage {
-  constructor() {
-    // A confirmed order closes the cart server-side; refresh the badge.
-    inject(CartStore).load().subscribe();
+export class CheckoutSuccessPage implements OnInit {
+  private readonly payments = inject(PaymentsApi);
+  private readonly router = inject(Router);
+
+  /** Filled in by Stripe (query param, component input binding). */
+  readonly session_id = input<string>();
+  protected readonly failed = signal(false);
+
+  ngOnInit(): void {
+    const sessionId = this.session_id();
+    if (!sessionId) {
+      this.failed.set(true);
+      return;
+    }
+
+    this.payments.session(sessionId).subscribe({
+      // replaceUrl: Back shouldn't land on this hop again.
+      next: ({ orderId }) =>
+        void this.router.navigate(['/orders', orderId], { queryParams: { confirming: true }, replaceUrl: true }),
+      error: () => this.failed.set(true),
+    });
   }
 }
 

@@ -18,7 +18,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224083557_AddProductEmbedding";
+    public override string LastMigrationId => "20261231090120_AddPaymentCheckoutSessionId";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -237,6 +237,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasPrecision(10, 2)
                     .HasColumnType("numeric(10,2)");
 
+                b.Property<string>("CheckoutSessionId")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -265,6 +269,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone");
 
                 b.HasKey("Id");
+
+                b.HasIndex("CheckoutSessionId")
+                    .IsUnique();
 
                 b.HasIndex("OrderId");
 

@@ -17,9 +17,11 @@ public class PaymentConfiguration: IEntityTypeConfiguration<Payment>
     builder.Property(p => p.Amount).HasPrecision(10, 2);
     builder.Property(p => p.PaymentMethod).HasMaxLength(64);
     builder.Property(p => p.PaymentProviderId).HasMaxLength(256);
+    builder.Property(p => p.CheckoutSessionId).HasMaxLength(256);
 
     builder.HasIndex(p => p.OrderId);
     builder.HasIndex(p => p.PaymentProviderId);
     builder.HasIndex(p => p.PaymentEventId).IsUnique();
+    builder.HasIndex(p => p.CheckoutSessionId).IsUnique();
   }
 }

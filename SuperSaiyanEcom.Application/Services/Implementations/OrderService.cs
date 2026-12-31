@@ -44,6 +44,16 @@ public class OrderService: IOrderService
     return page.Map(this.mapper.Map<OrderDto>);
   }
 
+  public async Task<OrderDto> GetOrder(Guid orderId, Guid requesterId, bool isAdmin)
+  {
+    var order = await this.orderRepository.GetById(orderId);
+
+    if (order is null || (!isAdmin && order.UserId != requesterId))
+      throw new NotFoundException("order doesn't exist.");
+
+    return this.mapper.Map<OrderDto>(order);
+  }
+
   public async Task UpdateOrderStatus(Guid orderId, OrderStatus status)
   {
     var order = await this.orderRepository.GetById(orderId)

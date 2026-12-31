@@ -93,7 +93,18 @@ public class PaymentService: IPaymentService
     var service = new SessionService(new StripeClient(this.stripeOptions.SecretKey));
     Session session = service.Create(options);
 
+    payment.CheckoutSessionId = session.Id;
+    await this.orderRepository.SaveChangesAsync();
+
     return session.Url;
+  }
+
+  public async Task<CheckoutSessionDto> GetCheckoutSession(string checkoutSessionId, Guid userId, CancellationToken cancellationToken)
+  {
+    var orderId = await this.paymentRepository.GetOwnedOrderIdByCheckoutSessionId(checkoutSessionId, userId, cancellationToken)
+      ?? throw new NotFoundException("checkout session doesn't exist.");
+
+    return new CheckoutSessionDto { OrderId = orderId };
   }
  
   public async Task HandleStripeWebhook(string json, string signature, CancellationToken cancellationToken)

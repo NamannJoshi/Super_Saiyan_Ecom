@@ -65,6 +65,7 @@ const PAGE_SIZE = 10;
             </mat-expansion-panel-header>
 
             <app-order-details [order]="order" />
+            <a mat-button class="mt-2" [routerLink]="['/orders', order.id]"><mat-icon>local_shipping</mat-icon> Track order</a>
 
             @if (order.status === 'Pending') {
               <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-black/10 pt-4">

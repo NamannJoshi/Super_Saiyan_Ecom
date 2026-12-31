@@ -8,6 +8,8 @@ public interface IOrderService
   Task<PagedResult<OrderDto>> GetOrdersByUserId(Guid userId, OrderStatus? orderStatus, PageRequest paging, CancellationToken cancellationToken = default);
   // Admin listing: every user's orders.
   Task<PagedResult<OrderDto>> GetAllOrders(OrderStatus? orderStatus, PageRequest paging, CancellationToken cancellationToken = default);
+  // Owner or admin only; anyone else gets NotFoundException so order ids can't be probed.
+  Task<OrderDto> GetOrder(Guid orderId, Guid requesterId, bool isAdmin);
   Task ConfirmOrder(Guid orderId);
   // Owner or admin only; anyone else gets NotFoundException so order ids can't be probed.
   Task CancelOrder(Guid orderId, Guid requesterId, bool isAdmin);

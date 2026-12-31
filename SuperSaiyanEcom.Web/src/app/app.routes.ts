@@ -80,6 +80,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/orders/my-orders.page').then((m) => m.MyOrdersPage),
   },
   {
+    path: 'orders/:id',
+    title: 'Track order',
+    canMatch: [authGuard],
+    loadComponent: () => import('./features/orders/order-tracker.page').then((m) => m.OrderTrackerPage),
+  },
+  {
     path: 'account',
     canMatch: [authGuard],
     children: [

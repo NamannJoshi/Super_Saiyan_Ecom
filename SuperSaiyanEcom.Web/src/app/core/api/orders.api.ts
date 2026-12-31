@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { silent } from '../http/http-context';
 import { OrderDto, OrderStatus, PagedResult } from '../models/dtos';
 
 @Injectable({ providedIn: 'root' })
@@ -11,6 +12,11 @@ export class OrdersApi {
   /** The signed-in user's orders, newest first. */
   mine(status: OrderStatus | null, page: number, pageSize: number): Observable<PagedResult<OrderDto>> {
     return this.http.get<PagedResult<OrderDto>>(this.base, { params: pageParams(status, page, pageSize) });
+  }
+
+  /** One order; owner or admin (404 otherwise). The caller shows the error. */
+  get(orderId: string): Observable<OrderDto> {
+    return this.http.get<OrderDto>(`${this.base}/${orderId}`, { context: silent() });
   }
 
   /** Admin: every user's orders. */

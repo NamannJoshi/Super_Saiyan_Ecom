@@ -42,6 +42,13 @@ public class OrderController : ControllerBase
     return Ok(await this.orderService.GetAllOrders(status, paging, cancellationToken));
   }
 
+  // Owner or admin.
+  [HttpGet("{orderId:guid}")]
+  public async Task<ActionResult<OrderDto>> GetById(Guid orderId)
+  {
+    return Ok(await this.orderService.GetOrder(orderId, this.User.GetUserId(), this.User.IsAdmin()));
+  }
+
   [HttpPost("checkout")]
   [EnableRateLimiting(RateLimitPolicies.Checkout)]
   public async Task<ActionResult<OrderDto>> Checkout([FromBody] CheckoutRequestDto? request)

@@ -27,6 +27,14 @@ public class PaymentController : ControllerBase
     return this.Ok(url);
   }
 
+  // The success page exchanges the session_id Stripe put in its URL for the order to show.
+  [HttpGet("session/{sessionId}")]
+  [Authorize]
+  public async Task<ActionResult<CheckoutSessionDto>> GetSession(string sessionId, CancellationToken cancellationToken)
+  {
+    return this.Ok(await this.paymentService.GetCheckoutSession(sessionId, this.User.GetUserId(), cancellationToken));
+  }
+
   // Called by Stripe, not a user: protected by the Stripe signature check, not a JWT.
   [HttpPost("webhook")]
   [AllowAnonymous]

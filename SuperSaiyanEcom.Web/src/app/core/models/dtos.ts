@@ -212,6 +212,10 @@ export interface OrderDto {
   orderItems: OrderItemDto[];
 }
 
+export interface CheckoutSessionDto {
+  orderId: string;
+}
+
 // ---- Errors (RFC 9457 problem+json) ----
 export interface ProblemDetails {
   type?: string;
