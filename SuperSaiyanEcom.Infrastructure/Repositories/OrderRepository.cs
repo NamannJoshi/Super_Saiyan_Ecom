@@ -54,6 +54,7 @@ public class OrderRepository: IOrderRepository
     return await this.dbSet
       .Where(o => o.Id == orderId)
       .Include(o => o.OrderItems)
+      .Include(o => o.User)
       .FirstOrDefaultAsync();
   }
 
@@ -71,6 +72,7 @@ public class OrderRepository: IOrderRepository
       .Where(o => ids.Contains(o.Id))
       .Include(o => o.OrderItems)
       .Include(o => o.Payments)
+      .Include(o => o.User)
       .AsSplitQuery()
       .ToListAsync(cancellationToken);
   }

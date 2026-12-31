@@ -20,6 +20,7 @@ public class AppDbContext: DbContext
   public DbSet<ShippingAddress> ShippingAddresses { get; set; }
   public DbSet<RefreshToken> RefreshTokens { get; set; }
   public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
+  public DbSet<OutboxEmail> OutboxEmails { get; set; }
 
   protected override void OnModelCreating(ModelBuilder modelBuilder)
   {

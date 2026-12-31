@@ -20,6 +20,7 @@ public static class RepositoryExtensions
     services.AddScoped<IShippingAddressRepository, ShippingAddressRepository>();
     services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
     services.AddScoped<IPasswordResetTokenRepository, PasswordResetTokenRepository>();
+    services.AddScoped<IOutboxEmailRepository, OutboxEmailRepository>();
     services.AddScoped<IUnitOfWork, UnitOfWork>();
     services.AddScoped<IUserRepository, UserRepository>();
     services.AddScoped<IRepository<User>>(sp => sp.GetRequiredService<IUserRepository>());

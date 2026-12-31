@@ -28,6 +28,8 @@ builder.Services.AddSpaHosting();
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1 * 1024 * 1024);
 builder.Services.Configure<ExpirySweeperOptions>(config.GetSection(ExpirySweeperOptions.SectionName));
 builder.Services.AddHostedService<ExpirySweeperWorker>();
+builder.Services.Configure<EmailOutboxOptions>(config.GetSection(EmailOutboxOptions.SectionName));
+builder.Services.AddHostedService<EmailOutboxWorker>();
 builder.Services.AddHostedService<ProductEmbeddingWorker>();
 builder.Services.AddAutoMapper(cfg => cfg.AddMaps(typeof(ProductProfile).Assembly));
 

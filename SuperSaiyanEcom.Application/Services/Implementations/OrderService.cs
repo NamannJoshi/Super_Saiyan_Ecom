@@ -14,6 +14,7 @@ public class OrderService: IOrderService
   private readonly IReservationRepository reservationRepository;
   private readonly IShippingAddressRepository shippingAddressRepository;
   private readonly IUnitOfWork unitOfWork;
+  private readonly IOrderNotifier notifier;
   private readonly IMapper mapper;
 
   public OrderService(
@@ -22,6 +23,7 @@ public class OrderService: IOrderService
     IReservationRepository reservationRepository,
     IShippingAddressRepository shippingAddressRepository,
     IUnitOfWork unitOfWork,
+    IOrderNotifier notifier,
     IMapper mapper)
   {
     this.orderRepository = orderRepository;
@@ -29,6 +31,7 @@ public class OrderService: IOrderService
     this.reservationRepository = reservationRepository;
     this.shippingAddressRepository = shippingAddressRepository;
     this.unitOfWork = unitOfWork;
+    this.notifier = notifier;
     this.mapper = mapper;
   }
 
@@ -67,6 +70,7 @@ public class OrderService: IOrderService
       throw new InvalidOperationException($"an order cannot move from {order.Status} to {status}.");
 
     order.Status = status;
+    this.notifier.StatusChanged(order);
     await this.orderRepository.SaveChangesAsync();
   }
 
@@ -107,6 +111,7 @@ public class OrderService: IOrderService
       this.reservationRepository.RemoveRange(reservations);
 
       order.Status = OrderStatus.Cancelled;
+      this.notifier.StatusChanged(order);
       await this.orderRepository.SaveChangesAsync();
     });
   }
@@ -134,6 +139,7 @@ public class OrderService: IOrderService
 
       this.reservationRepository.RemoveRange(reservations);
       order.Status = OrderStatus.Processing;
+      this.notifier.StatusChanged(order);
 
       var cart = await this.cartRepository.GetActiveByUserId(order.UserId);
       cart?.SetInactive();

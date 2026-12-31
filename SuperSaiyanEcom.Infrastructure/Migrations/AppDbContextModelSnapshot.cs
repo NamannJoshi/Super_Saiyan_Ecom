@@ -18,7 +18,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231090120_AddPaymentCheckoutSessionId";
+    public override string LastMigrationId => "20261231095041_AddOutboxEmails";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -192,6 +192,50 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CX_UnitPrice_Non_Negative", "\"UnitPrice\" >= 0");
                     });
+            });
+
+        modelBuilder.Entity("SuperSaiyanEcom.Domain.Entities.OutboxEmail", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("HtmlBody")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("LastError")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<DateTime>("NextAttemptAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("SentAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Subject")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<string>("ToAddress")
+                    .IsRequired()
+                    .HasMaxLength(320)
+                    .HasColumnType("character varying(320)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("NextAttemptAt")
+                    .HasFilter("\"SentAt\" IS NULL");
+
+                b.ToTable("outbox_emails");
             });
 
         modelBuilder.Entity("SuperSaiyanEcom.Domain.Entities.PasswordResetToken", b =>

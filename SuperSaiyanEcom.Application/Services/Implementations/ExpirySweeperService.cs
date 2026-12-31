@@ -10,19 +10,22 @@ public class ExpirySweeperService: IExpirySweeperService
   private readonly IRefreshTokenRepository refreshTokenRepository;
   private readonly IPasswordResetTokenRepository passwordResetTokenRepository;
   private readonly IUnitOfWork unitOfWork;
+  private readonly IOrderNotifier notifier;
 
   public ExpirySweeperService(
     IOrderRepository orderRepository,
     IReservationRepository reservationRepository,
     IRefreshTokenRepository refreshTokenRepository,
     IPasswordResetTokenRepository passwordResetTokenRepository,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    IOrderNotifier notifier)
   {
     this.passwordResetTokenRepository = passwordResetTokenRepository;
     this.orderRepository = orderRepository;
     this.reservationRepository = reservationRepository;
     this.refreshTokenRepository = refreshTokenRepository;
     this.unitOfWork = unitOfWork;
+    this.notifier = notifier;
   }
 
   public async Task<ExpirySweepResult> Sweep(DateTime utcNow, TimeSpan orderGrace, int batchSize, CancellationToken cancellationToken = default)
@@ -100,6 +103,7 @@ public class ExpirySweeperService: IExpirySweeperService
           // A payment was attempted: keep the order as Cancelled so a late Stripe webhook
           // can still be reconciled or refunded.
           order.Status = OrderStatus.Cancelled;
+          this.notifier.StatusChanged(order, paymentExpired: true);
 
           foreach (var payment in order.Payments.Where(p => p.Status == PaymentStatus.Pending))
           {
