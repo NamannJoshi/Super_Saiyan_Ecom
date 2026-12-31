@@ -175,9 +175,13 @@ public class AuthService : IAuthService
     try
     {
       var link = $"{this.resetSettings.FrontendResetUrl}?userId={user.Id}&token={Uri.EscapeDataString(token.Token)}";
-      await this.emailSender.Send(user.Email, "Reset your password", BuildResetEmail(link, this.resetSettings.TokenMinutes), cancellationToken);
+      this.logger.LogInformation("Sending password-reset email for user {UserId}.", user.Id);
+
+      // Not the request's token: closing the page must not cancel the mail. The sender has its own timeout.
+      await this.emailSender.Send(user.Email, "Reset your password", BuildResetEmail(link, this.resetSettings.TokenMinutes), CancellationToken.None);
+      this.logger.LogInformation("The email provider accepted the password-reset email for user {UserId}.", user.Id);
     }
-    catch (Exception ex) when (ex is not OperationCanceledException)
+    catch (Exception ex)
     {
       this.logger.LogError(ex, "Failed to send password-reset email for user {UserId}.", user.Id);
     }

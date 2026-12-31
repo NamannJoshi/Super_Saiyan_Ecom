@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -22,10 +23,36 @@ public static class AuthExtensions
         "PasswordReset:FrontendResetUrl must be the public URL of your frontend's reset page, not localhost. " +
         "Set the PasswordReset__FrontendResetUrl environment variable.");
 
+    // A failed send is only logged, never shown to the user, so catch missing settings at startup.
+    if (!env.IsDevelopment())
+      EnsureEmailConfigured(email);
+
     services.AddSingleton(email);
     services.AddSingleton(reset);
-    services.AddSingleton<IEmailSender, SmtpEmailSender>();
+
+    if (email.Provider == EmailProvider.Mailtrap)
+      services.AddHttpClient<IEmailSender, MailtrapEmailSender>(client =>
+      {
+        client.BaseAddress = new Uri(email.ApiBaseUrl.TrimEnd('/') + "/");
+        client.Timeout = TimeSpan.FromSeconds(10);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", email.ApiToken);
+      });
+    else
+      services.AddSingleton<IEmailSender, SmtpEmailSender>();
+
     return services;
+  }
+
+  private static void EnsureEmailConfigured(EmailSettings email)
+  {
+    var missing = new List<string>();
+    if (string.IsNullOrWhiteSpace(email.FromAddress)) missing.Add("Email__FromAddress");
+    if (email.Provider == EmailProvider.Mailtrap && string.IsNullOrWhiteSpace(email.ApiToken)) missing.Add("Email__ApiToken");
+    if (email.Provider == EmailProvider.Smtp && string.IsNullOrWhiteSpace(email.Host)) missing.Add("Email__Host");
+
+    if (missing.Count > 0)
+      throw new InvalidOperationException(
+        $"Email is not configured for provider {email.Provider}. Set the environment variable(s): {string.Join(", ", missing)}.");
   }
 
   public static IServiceCollection AddJwtAuthentication(this IServiceCollection services, IConfiguration config)

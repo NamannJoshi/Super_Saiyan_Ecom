@@ -90,7 +90,7 @@ public class PaymentService: IPaymentService
         SuccessUrl = this.stripeOptions.SuccessUrl,
         CancelUrl = this.stripeOptions.CancelUrl,
     };
-    var service = new SessionService();
+    var service = new SessionService(new StripeClient(this.stripeOptions.SecretKey));
     Session session = service.Create(options);
 
     return session.Url;

@@ -8,6 +8,8 @@ namespace SuperSaiyanEcom.Infrastructure.Email;
 
 public class SmtpEmailSender : IEmailSender
 {
+  private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+
   private readonly EmailSettings settings;
 
   public SmtpEmailSender(EmailSettings settings)
@@ -23,14 +25,18 @@ public class SmtpEmailSender : IEmailSender
     message.Subject = subject;
     message.Body = new BodyBuilder { HtmlBody = htmlBody }.ToMessageBody();
 
+    // Bounds the whole exchange: a blocked port would otherwise hang for minutes.
+    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+    timeout.CancelAfter(Timeout);
+
     using var client = new SmtpClient();
     var security = this.settings.UseStartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.None;
-    await client.ConnectAsync(this.settings.Host, this.settings.Port, security, cancellationToken);
+    await client.ConnectAsync(this.settings.Host, this.settings.Port, security, timeout.Token);
 
     if (!string.IsNullOrEmpty(this.settings.Username))
-      await client.AuthenticateAsync(this.settings.Username, this.settings.Password, cancellationToken);
+      await client.AuthenticateAsync(this.settings.Username, this.settings.Password, timeout.Token);
 
-    await client.SendAsync(message, cancellationToken);
-    await client.DisconnectAsync(true, cancellationToken);
+    await client.SendAsync(message, timeout.Token);
+    await client.DisconnectAsync(true, timeout.Token);
   }
 }
