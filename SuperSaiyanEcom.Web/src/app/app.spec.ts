@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { App } from './app';
 import { AuthStore } from './core/auth/auth.store';
 import { UserReadDto } from './core/models/dtos';
+import { ORDER_HUB_FACTORY } from './core/realtime/live-orders.service';
 
 const user = (role: UserReadDto['role']): UserReadDto => ({
   id: 'u1',
@@ -23,7 +24,13 @@ describe('App shell', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        // Never connects.
+        { provide: ORDER_HUB_FACTORY, useValue: () => new Promise(() => undefined) },
+      ],
     });
     store = TestBed.inject(AuthStore);
     http = TestBed.inject(HttpTestingController);

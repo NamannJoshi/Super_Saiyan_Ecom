@@ -1,16 +1,18 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { Router, RouterLink } from '@angular/router';
-import { filter, switchMap } from 'rxjs';
+import { debounceTime, filter, Subscription, switchMap } from 'rxjs';
 import { OrdersApi } from '../../core/api/orders.api';
 import { PaymentsApi } from '../../core/api/payments.api';
 import { ORDER_STATUSES, OrderDto, OrderStatus, PagedResult } from '../../core/models/dtos';
 import { NotificationService } from '../../core/notify/notification.service';
+import { LiveOrders } from '../../core/realtime/live-orders.service';
 import { ConfirmService } from '../../shared/confirm-dialog';
 import { OrderDetails } from '../../shared/order-details';
 import { OrderStatusChip } from '../../shared/order-status-chip';
@@ -111,6 +113,7 @@ export class MyOrdersPage {
   protected readonly page = signal(1);
   protected readonly result = signal<PagedResult<OrderDto> | null>(null);
   protected readonly busyId = signal<string | null>(null);
+  private loading?: Subscription;
 
   constructor() {
     effect(() => {
@@ -118,6 +121,11 @@ export class MyOrdersPage {
       const page = this.page();
       untracked(() => this.load(status, page));
     });
+
+    // Debounced: one action or a batch of expired orders can report several changes at once.
+    inject(LiveOrders)
+      .changes$.pipe(debounceTime(300), takeUntilDestroyed())
+      .subscribe(() => this.load(this.filter(), this.page(), true));
   }
 
   protected setFilter(status: OrderStatus | null): void {
@@ -162,11 +170,16 @@ export class MyOrdersPage {
       });
   }
 
-  private load(status: OrderStatus | null, page: number): void {
-    this.result.set(null);
-    this.orders.mine(status, page, PAGE_SIZE).subscribe({
+  /** `quiet`: a background refresh, which leaves the current list on screen until (and unless) it succeeds. */
+  private load(status: OrderStatus | null, page: number, quiet = false): void {
+    if (!quiet) this.result.set(null);
+    this.loading?.unsubscribe(); // a slower, older response must not replace this one
+    this.loading = this.orders.mine(status, page, PAGE_SIZE).subscribe({
       next: (result) => this.result.set(result),
-      error: () => this.result.set({ items: [], page, pageSize: PAGE_SIZE, totalCount: 0, totalPages: 0 }),
+      error: () => {
+        if (quiet && this.result()) return;
+        this.result.set({ items: [], page, pageSize: PAGE_SIZE, totalCount: 0, totalPages: 0 });
+      },
     });
   }
 }

@@ -123,7 +123,14 @@ public class OrderService: IOrderService
       var order = await this.orderRepository.GetById(orderId)
         ?? throw new InvalidOperationException("order after processing payment is not found.");
 
-      if (order.Status != OrderStatus.Pending) return;
+      // The customer was charged, but this order was cancelled or is already paid. The webhook calls this
+      // once per completed payment, so redeliveries don't alert again.
+      if (order.Status != OrderStatus.Pending)
+      {
+        await this.notifier.PaymentNeedsReview(order);
+        await this.orderRepository.SaveChangesAsync();
+        return;
+      }
 
       var products = await this.reservationRepository
         .LockProducts(order.OrderItems.Select(oi => oi.ProductId));

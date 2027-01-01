@@ -10,6 +10,7 @@ import { AuthService } from './core/auth/auth.service';
 import { AuthStore } from './core/auth/auth.store';
 import { HasRoleDirective } from './core/auth/has-role.directive';
 import { CartStore } from './core/cart/cart.store';
+import { LiveOrders } from './core/realtime/live-orders.service';
 
 @Component({
   selector: 'app-root',
@@ -32,6 +33,10 @@ export class App {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   protected readonly year = new Date().getFullYear();
+
+  constructor() {
+    inject(LiveOrders); // connects while someone is signed in
+  }
 
   protected logout(): void {
     this.authService.logout().subscribe(() => void this.router.navigateByUrl('/'));

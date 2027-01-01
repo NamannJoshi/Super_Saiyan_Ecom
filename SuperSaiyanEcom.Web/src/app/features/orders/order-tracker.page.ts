@@ -5,10 +5,11 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
-import { catchError, concat, EMPTY, exhaustMap, Observable, of, switchMap, take, takeWhile, tap, timer } from 'rxjs';
+import { catchError, concat, defer, EMPTY, exhaustMap, filter, merge, Observable, switchMap, take, takeWhile, tap, timer } from 'rxjs';
 import { OrdersApi } from '../../core/api/orders.api';
 import { CartStore } from '../../core/cart/cart.store';
 import { OrderDto, OrderStatus } from '../../core/models/dtos';
+import { LiveOrders } from '../../core/realtime/live-orders.service';
 import { OrderDetails } from '../../shared/order-details';
 import { OrderStatusChip } from '../../shared/order-status-chip';
 import { EmptyState, Spinner } from '../../shared/states';
@@ -25,7 +26,8 @@ const STEPS: readonly { status: OrderStatus; label: string; icon: string }[] = [
 
 /**
  * Progress of one order. Straight after payment (?confirming=true) the order may still be Pending
- * because Stripe's webhook hasn't landed, so it is re-read for a short while.
+ * because Stripe's webhook hasn't landed. Live updates report the change; it is also re-read for a
+ * short while in case they can't connect.
  */
 @Component({
   selector: 'app-order-tracker-page',
@@ -95,6 +97,10 @@ const STEPS: readonly { status: OrderStatus; label: string; icon: string }[] = [
 export class OrderTrackerPage {
   private readonly api = inject(OrdersApi);
   private readonly cart = inject(CartStore);
+  private readonly live = inject(LiveOrders);
+  // Polls and live updates can overlap: an older response must not replace a newer one.
+  private lastRead = 0;
+  private lastShown = 0;
 
   /** Route param :id. */
   readonly id = input.required<string>();
@@ -129,23 +135,33 @@ export class OrderTrackerPage {
       takeWhile((order) => order.status === 'Pending', true),
     );
 
-    return concat(
+    const polled = concat(
       reads,
-      of(null).pipe(
-        tap(() => {
-          this.polling.set(false);
-          // A confirmed order closes the cart server-side; refresh the badge.
-          if (this.cameFromPayment()) this.cart.load().subscribe();
-        }),
-      ),
+      defer(() => {
+        this.polling.set(false);
+        return EMPTY;
+      }),
     );
+    const pushed = this.live.changes$.pipe(
+      filter((changed) => changed === null || changed === id),
+      switchMap(() => this.read(id)),
+    );
+
+    return merge(polled, pushed);
   }
 
   private read(id: string): Observable<OrderDto> {
+    const read = ++this.lastRead;
     return this.api.get(id).pipe(
       tap((order) => {
+        if (read < this.lastShown) return;
+        this.lastShown = read;
+
+        const before = this.order()?.status ?? 'Pending';
         this.failure.set(null);
         this.order.set(order);
+        // A confirmed order closes the cart server-side; refresh the badge.
+        if (this.cameFromPayment() && before === 'Pending' && order.status !== 'Pending') this.cart.load().subscribe();
       }),
       catchError((err: unknown) => {
         // A failed re-read keeps showing the order we already have.

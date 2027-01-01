@@ -23,6 +23,7 @@ builder.Services.AddEmailAndPasswordReset(config, builder.Environment);
 builder.Services.AddAppForwardedHeaders(config);
 builder.Services.AddAppRateLimiting(config);
 builder.Services.AddSpaHosting();
+builder.Services.AddRealtime();
 
 // Small bodies only: every endpoint takes tiny JSON, including the unauthenticated Stripe webhook.
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1 * 1024 * 1024);
@@ -86,5 +87,6 @@ app.UseCsrfHeaderCheck();
 app.UseRateLimiter();        // after authentication so limits can be keyed by user id
 app.UseAuthorization();
 app.MapControllers();
+app.MapRealtime();
 app.MapSpaFallback();
 app.Run();

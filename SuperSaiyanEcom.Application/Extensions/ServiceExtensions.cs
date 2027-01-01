@@ -17,6 +17,7 @@ public static class ServiceExtensions
     services.AddScoped<ICartService, CartService>();
     services.AddScoped<IOrderService, OrderService>();
     services.AddScoped<IPaymentService, PaymentService>();
+    services.AddScoped<OrderEventQueue>();
     services.AddScoped<IOrderNotifier, OrderNotifier>();
     services.AddScoped<IEmailOutboxService, EmailOutboxService>();
     services.AddScoped<IExpirySweeperService, ExpirySweeperService>();

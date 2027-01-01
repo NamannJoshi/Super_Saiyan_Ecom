@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Pgvector.EntityFrameworkCore;
 using SuperSaiyanEcom.Infrastructure.Caching;
+using SuperSaiyanEcom.Infrastructure.Realtime;
 
 namespace SuperSaiyanEcom.Infrastructure.Extensions;
 
@@ -22,9 +23,12 @@ public static class DatabaseConnection
         $"Set it with: dotnet user-secrets set \"ConnectionStrings:{connectionName}\" \"<connection string>\" " +
         $"(or the ConnectionStrings__{connectionName} environment variable).");
 
+    services.AddScoped<OrderEventInterceptor>();
     services.AddDbContext<AppDbContext>((sp, options) => options
       .UseNpgsql(connString, npgsql => npgsql.UseVector())
-      .AddInterceptors(sp.GetRequiredService<CacheEvictionInterceptor>()));
+      .AddInterceptors(
+        sp.GetRequiredService<CacheEvictionInterceptor>(),
+        sp.GetRequiredService<OrderEventInterceptor>()));
     return services;
   }
 }
